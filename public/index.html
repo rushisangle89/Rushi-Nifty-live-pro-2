@@ -2,188 +2,235 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>RUSHI NIFTY LIVE PRO</title>
+
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#0b1220;color:#e5e7eb;font-family:Arial,sans-serif;padding:16px}
-header{font-size:23px;font-weight:bold;margin-bottom:5px}
-.sub{color:#94a3b8;font-size:13px;margin-bottom:18px}
-.card{background:#151f30;border:1px solid #26364c;border-radius:12px;padding:15px;margin:12px 0}
-h3{font-size:15px;color:#93c5fd;margin:0 0 14px}
-.price{font-size:34px;font-weight:bold}
-.muted{color:#94a3b8;font-size:12px}
-.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
-.metric{background:#0d1727;border-radius:9px;padding:12px}
-.metric b{display:block;font-size:19px;margin-top:7px}
-button,select{background:#2563eb;color:white;border:0;border-radius:7px;padding:10px;font-size:14px}
-button{cursor:pointer}
-select{background:#26364c}
-table{width:100%;border-collapse:collapse;font-size:12px}
-th,td{padding:10px 5px;text-align:right;border-bottom:1px solid #29364a}
-th{color:#93c5fd}
-th:first-child,td:first-child{text-align:left}
-.tablewrap{overflow-x:auto}
-.green{color:#4ade80}.red{color:#fb7185}.yellow{color:#facc15}
-.footer{font-size:11px;color:#94a3b8;line-height:1.6}
+body{
+ margin:0;background:#080d18;color:#e8edf7;
+ font-family:Arial,sans-serif;padding:14px
+}
+h1{font-size:23px;color:#35c9ff;margin:5px 0}
+.sub{color:#8b9ab4;font-size:12px;margin-bottom:18px}
+.card{
+ background:#121c2d;border:1px solid #263650;
+ border-radius:12px;padding:14px;margin-bottom:12px
+}
+.heading{font-size:13px;color:#8fa5c4;margin-bottom:10px}
+.value{font-size:23px;font-weight:bold}
+.small{font-size:12px;color:#a6b5ca;margin-top:6px}
+.grid{
+ display:grid;grid-template-columns:1fr 1fr;gap:10px
+}
+.green{color:#27df9b}
+.red{color:#ff647c}
+.blue{color:#35c9ff}
+.orange{color:#ffbb55}
+.status{font-size:13px;margin:12px 0}
+table{width:100%;border-collapse:collapse;font-size:11px}
+th,td{padding:9px 5px;text-align:center;border-bottom:1px solid #263650}
+th{color:#35c9ff;background:#17243a}
+.wrap{overflow-x:auto}
+button{
+ background:#1479b8;color:white;border:0;
+ padding:10px 15px;border-radius:8px;font-weight:bold
+}
 </style>
 </head>
+
 <body>
 
-<header>RUSHI NIFTY LIVE PRO</header>
-<div class="sub">NIFTY 50 · UPSTOX MARKET DATA</div>
+<h1>RUSHI NIFTY LIVE PRO</h1>
+<div class="sub">NIFTY 50 · UPSTOX DATA CONNECTION · READ ONLY</div>
 
 <div class="card">
-<h3>CONNECTION STATUS</h3>
-<div id="status">Checking connection...</div>
+ <div class="heading">CONNECTION STATUS</div>
+ <div id="status" class="status orange">CONNECTING...</div>
+ <div class="small" id="updated">Waiting for data...</div>
 </div>
 
 <div class="card">
-<h3>NIFTY 50 · LIVE QUOTE</h3>
-<div class="price" id="price">—</div>
-<div class="muted" id="quoteTime">Waiting for market data...</div>
+ <div class="heading">NIFTY 50 LIVE PRICE</div>
+ <div class="value blue" id="ltp">--</div>
+ <div id="change" class="small">Waiting for quote...</div>
 </div>
 
-<div class="card">
-<h3>MULTI-TIMEFRAME TREND</h3>
 <div class="grid">
-<div class="metric">15 MIN TREND<b id="t15">WAIT</b></div>
-<div class="metric">5 MIN TREND<b id="t5">WAIT</b></div>
-<div class="metric">1 MIN TREND<b id="t1">WAIT</b></div>
-<div class="metric">MARKET STRUCTURE<b id="structure">WAIT</b></div>
-</div>
-</div>
-
-<div class="card">
-<h3>CURRENT MARKET BIAS</h3>
-<div class="price" id="bias">WAIT</div>
-<div class="muted" id="reason">Waiting for confirmed data</div>
-</div>
-
-<div class="card">
-<h3>OPTION CHAIN · NIFTY</h3>
-<p>
-<select id="expiry">
-<option value="current_week">Current Week</option>
-<option value="next_week">Next Week</option>
-<option value="current_month">Current Month</option>
-</select>
-<button onclick="loadChain()">Refresh</button>
-</p>
-<div class="grid">
-<div class="metric">PCR (OI)<b id="pcr">—</b></div>
-<div class="metric">MAX PAIN<b id="maxpain">—</b></div>
-<div class="metric">CALL OI<b id="calloi">—</b></div>
-<div class="metric">PUT OI<b id="putoi">—</b></div>
-</div>
-<div class="tablewrap">
-<table>
-<thead><tr>
-<th>Strike</th><th>CE LTP</th><th>CE OI</th>
-<th>PE OI</th><th>PE LTP</th>
-</tr></thead>
-<tbody id="chain">
-<tr><td colspan="5">Waiting for option-chain data</td></tr>
-</tbody>
-</table>
-</div>
+ <div class="card">
+  <div class="heading">PCR</div>
+  <div class="value" id="pcr">--</div>
+ </div>
+ <div class="card">
+  <div class="heading">MAX PAIN</div>
+  <div class="value orange" id="maxpain">--</div>
+ </div>
+ <div class="card">
+  <div class="heading">CE TOTAL OI</div>
+  <div class="value" id="ceoi">--</div>
+ </div>
+ <div class="card">
+  <div class="heading">PE TOTAL OI</div>
+  <div class="value" id="peoi">--</div>
+ </div>
+ <div class="card">
+  <div class="heading">CE VOLUME</div>
+  <div class="value" id="cevol">--</div>
+ </div>
+ <div class="card">
+  <div class="heading">PE VOLUME</div>
+  <div class="value" id="pevol">--</div>
+ </div>
 </div>
 
 <div class="card">
-<h3>DASHBOARD STATUS</h3>
-<div id="message" class="muted">Waiting for Upstox data...</div>
+ <div class="heading">CE vs PE ACTIVITY</div>
+ <div class="value blue" id="activity">WAITING...</div>
+ <div class="small" id="totaloi">Total OI: --</div>
 </div>
 
-<div class="card footer">
-For market analysis only. Not a trading recommendation.
-No orders are placed by this website.
-API token is stored privately on the server.
-Market data and signals may be delayed or unavailable.
+<div class="card">
+ <div class="heading">MARKET DEPTH · AGGREGATE TOP QUANTITY</div>
+ <div class="grid">
+  <div>
+   <div class="small">CE BID QTY</div>
+   <div class="value green" id="cebid">--</div>
+   <div class="small">CE ASK QTY</div>
+   <div class="value red" id="ceask">--</div>
+  </div>
+  <div>
+   <div class="small">PE BID QTY</div>
+   <div class="value green" id="pebid">--</div>
+   <div class="small">PE ASK QTY</div>
+   <div class="value red" id="peask">--</div>
+  </div>
+ </div>
+</div>
+
+<div class="card">
+ <div class="heading">MARKET STRUCTURE</div>
+ <div class="value orange">WAITING FOR CANDLE DATA</div>
+ <div class="small">15m / 5m / 1m trend analysis is not connected yet.</div>
+</div>
+
+<div class="card">
+ <div class="heading">STRIKE-WISE OPTION CHAIN</div>
+ <div class="wrap">
+ <table>
+  <thead>
+   <tr>
+    <th>CE OI</th>
+    <th>CE VOL</th>
+    <th>STRIKE</th>
+    <th>PE VOL</th>
+    <th>PE OI</th>
+   </tr>
+  </thead>
+  <tbody id="rows">
+   <tr><td colspan="5">Loading option chain...</td></tr>
+  </tbody>
+ </table>
+ </div>
+</div>
+
+<div class="small" style="text-align:center;margin:18px 0">
+ Analysis only · No orders are placed · Data refreshes automatically
 </div>
 
 <script>
-async function api(url){
- const r=await fetch(url);
- const d=await r.json();
- if(!r.ok) throw new Error(d.error || "API request failed");
- return d;
-}
+const $ = id => document.getElementById(id);
 
-function number(v){
- return v==null ? "—" : Number(v).toLocaleString("en-IN");
+function number(n){
+ return Number(n || 0).toLocaleString("en-IN");
 }
 
 async function loadStatus(){
  try{
-  const d=await api("/api/status");
-  document.getElementById("status").textContent=
-   d.configured ? "UPSTOX TOKEN CONFIGURED" : "TOKEN NOT CONFIGURED";
+  const r=await fetch("/api/status");
+  const d=await r.json();
+  $("status").textContent=d.connected
+   ? "CONNECTED · "+d.source+" · "+d.mode
+   : "NOT CONNECTED";
+  $("status").className="status "+(d.connected?"green":"red");
  }catch(e){
-  document.getElementById("status").textContent=e.message;
+  $("status").textContent="CONNECTION ERROR";
+  $("status").className="status red";
  }
 }
 
 async function loadQuote(){
  try{
-  const d=await api("/api/quote");
-  document.getElementById("price").textContent=number(d.price);
-  document.getElementById("quoteTime").textContent=
-   "Last update: "+new Date().toLocaleTimeString("en-IN");
- }catch(e){
-  document.getElementById("quoteTime").textContent=e.message;
- }
-}
+  const r=await fetch("/api/quote");
+  const d=await r.json();
+  if(!r.ok) throw new Error(d.error || "Quote error");
 
-async function loadAnalysis(){
- try{
-  const d=await api("/api/analysis");
-  ["15m","5m","1m"].forEach(k=>{
-   document.getElementById("t"+k).textContent=d.trends?.[k] || "WAIT";
-  });
-  document.getElementById("structure").textContent=d.structure || "WAIT";
-  document.getElementById("bias").textContent=d.bias || "WAIT";
-  document.getElementById("reason").textContent=d.reason || "No confirmed signal";
+  $("ltp").textContent=number(d.ltp);
+  const change=Number(d.change || 0);
+  const pct=Number(d.changePercent || 0);
+  $("change").textContent=
+   (change>0?"+":"")+change.toFixed(2)+
+   " ("+(pct>0?"+":"")+pct.toFixed(2)+"%)";
+  $("change").className="small "+(change>=0?"green":"red");
  }catch(e){
-  document.getElementById("reason").textContent=e.message;
+  $("change").textContent=e.message;
  }
 }
 
 async function loadChain(){
- const body=document.getElementById("chain");
- body.innerHTML="<tr><td colspan='5'>Loading...</td></tr>";
  try{
-  const expiry=document.getElementById("expiry").value;
-  const d=await api("/api/option-chain?expiry="+encodeURIComponent(expiry));
-  document.getElementById("pcr").textContent=number(d.pcr);
-  document.getElementById("maxpain").textContent=number(d.maxPain);
-  document.getElementById("calloi").textContent=number(d.callOI);
-  document.getElementById("putoi").textContent=number(d.putOI);
-  body.innerHTML="";
-  (d.rows || []).forEach(x=>{
-   const tr=document.createElement("tr");
-   [x.strike,x.ceLtp,x.ceOi,x.peOi,x.peLtp].forEach(v=>{
-    const td=document.createElement("td");
-    td.textContent=number(v);
-    tr.appendChild(td);
-   });
-   body.appendChild(tr);
-  });
-  if(!d.rows?.length) body.innerHTML="<tr><td colspan='5'>No option-chain data</td></tr>";
+  const r=await fetch("/api/option-chain?expiry=2026-12-31");
+  const d=await r.json();
+  if(!r.ok) throw new Error(d.error || "Option chain error");
+
+  if(!d.rows || !d.rows.length){
+   $("rows").innerHTML=
+    '<tr><td colspan="5">Option chain data not available</td></tr>';
+   return;
+  }
+
+  $("pcr").textContent=Number(d.pcr || 0).toFixed(2);
+  $("maxpain").textContent=number(d.maxPain);
+  $("ceoi").textContent=number(d.callOI);
+  $("peoi").textContent=number(d.putOI);
+  $("cevol").textContent=number(d.callVolume);
+  $("pevol").textContent=number(d.putVolume);
+
+  $("activity").textContent=d.activity || "WAITING";
+  $("totaloi").textContent="Total OI: "+number(d.totalOI);
+
+  $("cebid").textContent=number(d.callBidQty);
+  $("pebid").textContent=number(d.putBidQty);
+  $("ceask").textContent=number(d.callAskQty);
+  $("peask").textContent=number(d.putAskQty);
+
+  $("rows").innerHTML=d.rows.map(x=>`
+   <tr>
+    <td>${number(x.call.oi)}</td>
+    <td>${number(x.call.volume)}</td>
+    <td class="blue"><b>${number(x.strike)}</b></td>
+    <td>${number(x.put.volume)}</td>
+    <td>${number(x.put.oi)}</td>
+   </tr>
+  `).join("");
+
+  $("updated").textContent="Last received: "+new Date().toLocaleString("en-IN");
  }catch(e){
-  body.innerHTML="<tr><td colspan='5'>"+e.message+"</td></tr>";
+  $("rows").innerHTML=
+   '<tr><td colspan="5">'+e.message+'</td></tr>';
  }
 }
 
 async function refresh(){
  await loadStatus();
  await loadQuote();
- await loadAnalysis();
+ await loadChain();
 }
 
 refresh();
-loadChain();
-setInterval(refresh,10000);
+setInterval(loadStatus,15000);
+setInterval(loadQuote,10000);
 setInterval(loadChain,60000);
 </script>
+
 </body>
 </html>
