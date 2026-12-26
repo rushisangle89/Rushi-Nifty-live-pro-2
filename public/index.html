@@ -1,48 +1,32 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>RUSHI NIFTY LIVE PRO</title>
-
 <style>
 *{box-sizing:border-box}
-body{
- margin:0;background:#080d18;color:#e8edf7;
- font-family:Arial,sans-serif;padding:14px
-}
-h1{font-size:23px;color:#35c9ff;margin:5px 0}
-.sub{color:#8b9ab4;font-size:12px;margin-bottom:18px}
-.card{
- background:#121c2d;border:1px solid #263650;
- border-radius:12px;padding:14px;margin-bottom:12px
-}
-.heading{font-size:13px;color:#8fa5c4;margin-bottom:10px}
+body{margin:0;padding:14px;background:#080d18;color:#e8edf7;font-family:Arial}
+h1{font-size:23px;color:#35c9ff}
+.sub,.small{font-size:12px;color:#9aabc4}
+.card{background:#121c2d;border:1px solid #263650;border-radius:12px;padding:14px;margin:12px 0}
+.heading{font-size:13px;color:#8fa5c4;margin-bottom:12px;font-weight:bold}
 .value{font-size:23px;font-weight:bold}
-.small{font-size:12px;color:#a6b5ca;margin-top:6px}
-.grid{
- display:grid;grid-template-columns:1fr 1fr;gap:10px
-}
-.green{color:#27df9b}
-.red{color:#ff647c}
-.blue{color:#35c9ff}
-.orange{color:#ffbb55}
-.status{font-size:13px;margin:12px 0}
-table{width:100%;border-collapse:collapse;font-size:11px}
-th,td{padding:9px 5px;text-align:center;border-bottom:1px solid #263650}
-th{color:#35c9ff;background:#17243a}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.blue{color:#35c9ff}.green{color:#27df9b}.red{color:#ff647c}.orange{color:#ffbb55}
 .wrap{overflow-x:auto}
-button{
- background:#1479b8;color:white;border:0;
- padding:10px 15px;border-radius:8px;font-weight:bold
-}
+table{width:100%;min-width:850px;border-collapse:collapse;font-size:11px}
+th,td{padding:10px 7px;text-align:center;border-bottom:1px solid #263650;white-space:nowrap}
+th{color:#35c9ff;background:#17243a}
+.total{background:#20334b;font-weight:bold;color:#fff}
+.status{font-size:13px;margin:8px 0}
 </style>
 </head>
-
 <body>
 
 <h1>RUSHI NIFTY LIVE PRO</h1>
-<div class="sub">NIFTY 50 · UPSTOX DATA CONNECTION · READ ONLY</div>
+<div class="sub">NIFTY 50 · UPSTOX DATA · READ ONLY</div>
 
 <div class="card">
  <div class="heading">CONNECTION STATUS</div>
@@ -53,34 +37,16 @@ button{
 <div class="card">
  <div class="heading">NIFTY 50 LIVE PRICE</div>
  <div class="value blue" id="ltp">--</div>
- <div id="change" class="small">Waiting for quote...</div>
+ <div id="change" class="small">Waiting...</div>
 </div>
 
 <div class="grid">
- <div class="card">
-  <div class="heading">PCR</div>
-  <div class="value" id="pcr">--</div>
- </div>
- <div class="card">
-  <div class="heading">MAX PAIN</div>
-  <div class="value orange" id="maxpain">--</div>
- </div>
- <div class="card">
-  <div class="heading">CE TOTAL OI</div>
-  <div class="value" id="ceoi">--</div>
- </div>
- <div class="card">
-  <div class="heading">PE TOTAL OI</div>
-  <div class="value" id="peoi">--</div>
- </div>
- <div class="card">
-  <div class="heading">CE VOLUME</div>
-  <div class="value" id="cevol">--</div>
- </div>
- <div class="card">
-  <div class="heading">PE VOLUME</div>
-  <div class="value" id="pevol">--</div>
- </div>
+ <div class="card"><div class="heading">PCR</div><div class="value" id="pcr">--</div></div>
+ <div class="card"><div class="heading">MAX PAIN</div><div class="value orange" id="maxpain">--</div></div>
+ <div class="card"><div class="heading">CE TOTAL OI</div><div class="value" id="ceoi">--</div></div>
+ <div class="card"><div class="heading">PE TOTAL OI</div><div class="value" id="peoi">--</div></div>
+ <div class="card"><div class="heading">CE VOLUME</div><div class="value" id="cevol">--</div></div>
+ <div class="card"><div class="heading">PE VOLUME</div><div class="value" id="pevol">--</div></div>
 </div>
 
 <div class="card">
@@ -93,48 +59,62 @@ button{
  <div class="heading">MARKET DEPTH · AGGREGATE TOP QUANTITY</div>
  <div class="grid">
   <div>
-   <div class="small">CE BID QTY</div>
-   <div class="value green" id="cebid">--</div>
-   <div class="small">CE ASK QTY</div>
-   <div class="value red" id="ceask">--</div>
+   <div class="small">CE BID QTY</div><div class="value green" id="cebid">--</div>
+   <div class="small">CE ASK QTY</div><div class="value red" id="ceask">--</div>
   </div>
   <div>
-   <div class="small">PE BID QTY</div>
-   <div class="value green" id="pebid">--</div>
-   <div class="small">PE ASK QTY</div>
-   <div class="value red" id="peask">--</div>
+   <div class="small">PE BID QTY</div><div class="value green" id="pebid">--</div>
+   <div class="small">PE ASK QTY</div><div class="value red" id="peask">--</div>
   </div>
+ </div>
+</div>
+
+<div class="card">
+ <div class="heading">ITM 5 CE + 5 PE ANALYSIS</div>
+ <div class="small" id="itmspot">SPOT: --</div>
+ <div class="wrap">
+  <table>
+   <thead>
+    <tr>
+     <th>CE STRIKE</th><th>CE LTP</th><th>CE OI</th>
+     <th>CE CHANGE OI</th><th>CE VOL</th>
+     <th>PE STRIKE</th><th>PE LTP</th><th>PE OI</th>
+     <th>PE CHANGE OI</th><th>PE VOL</th>
+    </tr>
+   </thead>
+   <tbody id="itmrows">
+    <tr><td colspan="10">Loading...</td></tr>
+   </tbody>
+  </table>
+ </div>
+</div>
+
+<div class="card">
+ <div class="heading">FULL STRIKE-WISE OPTION CHAIN</div>
+ <div class="wrap">
+  <table>
+   <thead>
+    <tr>
+     <th>CE LTP</th><th>CE OI</th><th>CE CHANGE OI</th>
+     <th>CE VOL</th><th>STRIKE</th>
+     <th>PE VOL</th><th>PE CHANGE OI</th><th>PE OI</th><th>PE LTP</th>
+    </tr>
+   </thead>
+   <tbody id="rows">
+    <tr><td colspan="9">Loading...</td></tr>
+   </tbody>
+  </table>
  </div>
 </div>
 
 <div class="card">
  <div class="heading">MARKET STRUCTURE</div>
  <div class="value orange">WAITING FOR CANDLE DATA</div>
- <div class="small">15m / 5m / 1m trend analysis is not connected yet.</div>
+ <div class="small">15m / 5m / 1m analysis is not connected yet.</div>
 </div>
 
-<div class="card">
- <div class="heading">STRIKE-WISE OPTION CHAIN</div>
- <div class="wrap">
- <table>
-  <thead>
-   <tr>
-    <th>CE OI</th>
-    <th>CE VOL</th>
-    <th>STRIKE</th>
-    <th>PE VOL</th>
-    <th>PE OI</th>
-   </tr>
-  </thead>
-  <tbody id="rows">
-   <tr><td colspan="5">Loading option chain...</td></tr>
-  </tbody>
- </table>
- </div>
-</div>
-
-<div class="small" style="text-align:center;margin:18px 0">
- Analysis only · No orders are placed · Data refreshes automatically
+<div class="small" style="text-align:center;margin:20px">
+ READ ONLY · ANALYSIS ONLY · NO ORDERS PLACED
 </div>
 
 <script>
@@ -144,13 +124,22 @@ function number(n){
  return Number(n || 0).toLocaleString("en-IN");
 }
 
+function signed(n){
+ n=Number(n || 0);
+ return (n>0?"+":"")+number(n);
+}
+
+function changeClass(n){
+ return Number(n)>=0?"green":"red";
+}
+
 async function loadStatus(){
  try{
   const r=await fetch("/api/status");
   const d=await r.json();
   $("status").textContent=d.connected
-   ? "CONNECTED · "+d.source+" · "+d.mode
-   : "NOT CONNECTED";
+   ?"CONNECTED · "+d.source+" · "+d.mode
+   :"NOT CONNECTED";
   $("status").className="status "+(d.connected?"green":"red");
  }catch(e){
   $("status").textContent="CONNECTION ERROR";
@@ -165,26 +154,96 @@ async function loadQuote(){
   if(!r.ok) throw new Error(d.error || "Quote error");
 
   $("ltp").textContent=number(d.ltp);
-  const change=Number(d.change || 0);
+  const ch=Number(d.change || 0);
   const pct=Number(d.changePercent || 0);
+
   $("change").textContent=
-   (change>0?"+":"")+change.toFixed(2)+
-   " ("+(pct>0?"+":"")+pct.toFixed(2)+"%)";
-  $("change").className="small "+(change>=0?"green":"red");
+   (ch>0?"+":"")+ch.toFixed(2)+" ("+
+   (pct>0?"+":"")+pct.toFixed(2)+"%)";
+
+  $("change").className="small "+changeClass(ch);
  }catch(e){
   $("change").textContent=e.message;
  }
+}
+
+function renderITM(d){
+ const spot=Number(d.spot || 0);
+ const rows=d.rows || [];
+
+ const ce=rows
+  .filter(x=>Number(x.strike)<spot)
+  .sort((a,b)=>Number(b.strike)-Number(a.strike))
+  .slice(0,5);
+
+ const pe=rows
+  .filter(x=>Number(x.strike)>spot)
+  .sort((a,b)=>Number(a.strike)-Number(b.strike))
+  .slice(0,5);
+
+ const total={
+  ceOI:0,ceChange:0,ceVol:0,
+  peOI:0,peChange:0,peVol:0
+ };
+
+ ce.forEach(x=>{
+  total.ceOI+=Number(x.call.oi || 0);
+  total.ceChange+=Number(x.call.oiChange || 0);
+  total.ceVol+=Number(x.call.volume || 0);
+ });
+
+ pe.forEach(x=>{
+  total.peOI+=Number(x.put.oi || 0);
+  total.peChange+=Number(x.put.oiChange || 0);
+  total.peVol+=Number(x.put.volume || 0);
+ });
+
+ $("itmspot").textContent="SPOT: "+number(spot);
+
+ let html="";
+
+ for(let i=0;i<5;i++){
+  const c=ce[i];
+  const p=pe[i];
+
+  html+=`<tr>
+   <td>${c?number(c.strike):"--"}</td>
+   <td>${c?number(c.call.ltp):"--"}</td>
+   <td>${c?number(c.call.oi):"--"}</td>
+   <td class="${c?changeClass(c.call.oiChange):""}">${c?signed(c.call.oiChange):"--"}</td>
+   <td>${c?number(c.call.volume):"--"}</td>
+   <td>${p?number(p.strike):"--"}</td>
+   <td>${p?number(p.put.ltp):"--"}</td>
+   <td>${p?number(p.put.oi):"--"}</td>
+   <td class="${p?changeClass(p.put.oiChange):""}">${p?signed(p.put.oiChange):"--"}</td>
+   <td>${p?number(p.put.volume):"--"}</td>
+  </tr>`;
+ }
+
+ html+=`<tr class="total">
+  <td>TOTAL</td><td>--</td>
+  <td>${number(total.ceOI)}</td>
+  <td class="${changeClass(total.ceChange)}">${signed(total.ceChange)}</td>
+  <td>${number(total.ceVol)}</td>
+  <td>TOTAL</td><td>--</td>
+  <td>${number(total.peOI)}</td>
+  <td class="${changeClass(total.peChange)}">${signed(total.peChange)}</td>
+  <td>${number(total.peVol)}</td>
+ </tr>`;
+
+ $("itmrows").innerHTML=html;
 }
 
 async function loadChain(){
  try{
   const r=await fetch("/api/option-chain?expiry=2026-12-31");
   const d=await r.json();
+
   if(!r.ok) throw new Error(d.error || "Option chain error");
 
   if(!d.rows || !d.rows.length){
-   $("rows").innerHTML=
-    '<tr><td colspan="5">Option chain data not available</td></tr>';
+   $("rows").innerHTML='<tr><td colspan="9">Option chain not available</td></tr>';
+   $("itmrows").innerHTML='<tr><td colspan="10">ITM data not available</td></tr>';
    return;
   }
 
@@ -205,18 +264,24 @@ async function loadChain(){
 
   $("rows").innerHTML=d.rows.map(x=>`
    <tr>
+    <td>${number(x.call.ltp)}</td>
     <td>${number(x.call.oi)}</td>
+    <td class="${changeClass(x.call.oiChange)}">${signed(x.call.oiChange)}</td>
     <td>${number(x.call.volume)}</td>
     <td class="blue"><b>${number(x.strike)}</b></td>
     <td>${number(x.put.volume)}</td>
+    <td class="${changeClass(x.put.oiChange)}">${signed(x.put.oiChange)}</td>
     <td>${number(x.put.oi)}</td>
+    <td>${number(x.put.ltp)}</td>
    </tr>
   `).join("");
 
+  renderITM(d);
   $("updated").textContent="Last received: "+new Date().toLocaleString("en-IN");
+
  }catch(e){
-  $("rows").innerHTML=
-   '<tr><td colspan="5">'+e.message+'</td></tr>';
+  $("rows").innerHTML='<tr><td colspan="9">'+e.message+'</td></tr>';
+  $("itmrows").innerHTML='<tr><td colspan="10">'+e.message+'</td></tr>';
  }
 }
 
