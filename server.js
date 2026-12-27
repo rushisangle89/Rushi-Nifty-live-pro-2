@@ -1,3 +1,7 @@
+// ==========================================
+// RUSHI NIFTY LIVE PRO - SERVER.JS
+// Upstox API Backend
+// ==========================================
 
 require("dotenv").config();
 
@@ -28,682 +32,806 @@ const INDEXES = {
 
 const cache = new Map();
 
-async function cached(key, ttl, callback) {
+function cached(key, ttl, callback) {
+  const now = Date.now();
   const old = cache.get(key);
 
-  if (old && Date.now() - old.time < ttl) {
-    return old.data;
+  if (old && now - old.time < ttl) {
+    return Promise.resolve(old.data);
   }
 
-  const data = await callback();
-  cache.set(key, { time: Date.now(), data });
-  return data;
+  return callback().then(data => {
+    cache.set(key, {
+      time: now,
+      data
+    });
+    return data;
+  });
+}
+
+function num(value) {
+  const n = Number(value);
+  return Number.isFinite(n) ? n : 0;
+}
+
+function nullable(value) {
+  if (value === undefined || value === null || value === "") {
+    return null;
+  }
+
+  const n = Number(value);
+  return Number.isFinite(n) ? n : null;
+}
+
+function getIndex(value) {
+  const index = INDEXES[String(value || "nifty").toLowerCase()];
+
+  if (!index) {
+    throw new Error("Invalid index. Use nifty, banknifty or sensex.");
+  }
+
+  return index;
 }
 
 async function upstoxGet(url) {
   if (!TOKEN) {
-    throw new Error("UPSTOX_ACCESS_TOKEN missing in Render");
+    throw new Error("UPSTOX_ACCESS_TOKEN is missing in Render Environment Variables.");
   }
 
   const response = await fetch(url, {
+    method: "GET",
     headers: {
-      Authorization: `Bearer ${TOKEN}`,
-      Accept: "application/json"
-    },
-    signal: AbortSignal.timeout(15000)
+      "Accept": "application/json",
+      "Api-Version": "2.0",
+      "Authorization": `Bearer ${TOKEN}`
+    }
   });
 
-  const data = await response.json();
+  const body = await response.json().catch(() => ({}));
 
   if (!response.ok) {
-    throw new Error(
-      data.errors?.[0]?.message ||
-      `Upstox API error ${response.status}`
-    );
+    const message =
+      body?.errors?.[0]?.message ||
+      body?.message ||
+      `Upstox API error: ${response.status}`;
+
+    throw new Error(message);
   }
 
-  return data;
-}
-
-function makeUrl(base, params) {
-  const url = new URL(base);
-
-  for (const [key, value] of Object.entries(params)) {
-    url.searchParams.set(key, value);
+  if (body.status === "error") {
+    throw new Error(body.message || "Upstox returned an API error.");
   }
 
-  return url.toString();
+  return body;
 }
 
-function getIndex(req) {
-  const id = String(req.query.index || "nifty").toLowerCase();
-  const selected = INDEXES[id];
+function apiError(res, error) {
+  console.error("API ERROR:", error.message);
 
-  if (!selected) {
-    throw new Error("Invalid index selection");
-  }
-
-  return { id, ...selected };
+  res.status(500).json({
+    status: "error",
+    message: error.message
+  });
 }
 
-function numberOrNull(value) {
-  if (value === null || value === undefined || value === "") {
-    return null;
-  }
-
-  const number = Number(value);
-  return Number.isFinite(number) ? number : null;
-}
-
+// ==========================================
 // STATUS
+// ==========================================
+
 app.get("/api/status", (req, res) => {
   res.json({
+    status: "success",
     connected: Boolean(TOKEN),
-    source: "Upstox",
-    mode: "READ ONLY",
+    service: "RUSHI NIFTY LIVE PRO",
     indexes: Object.keys(INDEXES),
-    message: TOKEN ? "Token configured" : "Token missing"
+    serverTime: new Date().toISOString()
   });
 });
 
-// INDEX QUOTES
-app.get("/api/indexes", async (req, res) => {
-  try {
-    const output = {};
+// ==========================================
+// INDEX LIST
+// ==========================================
 
-    for (const [id, item] of Object.entries(INDEXES)) {
-      const q = await cached(
-        `quote-${id}`,
-        2000,
-        async () => {
-          const result = await upstoxGet(makeUrl(
-            "https://api.upstox.com/v3/market-quote/quotes",
-            { instrument_key: item.key }
-          ));
-
-          return result.data?.[item.key] ||
-            Object.values(result.data || {})[0] || {};
-        }
-      );
-
-      const ltp = Number(q.last_price || 0);
-      const close = Number(
-        q.prev_close_price || q.ohlc?.close || 0
-      );
-
-      output[id] = {
-        name: item.name,
-        ltp,
-        close,
-        change: ltp - close,
-        changePercent: close
-          ? ((ltp - close) / close) * 100
-          : 0,
-        volume: Number(q.volume || 0),
-        timestamp: q.last_trade_time || null
-      };
-    }
-
-    res.json(output);
-  } catch (error) {
-    res.status(502).json({ error: error.message });
-  }
+app.get("/api/indexes", (req, res) => {
+  res.json({
+    status: "success",
+    data: Object.entries(INDEXES).map(([id, item]) => ({
+      id,
+      name: item.name,
+      instrumentKey: item.key
+    }))
+  });
 });
 
-// SINGLE QUOTE
+// ==========================================
+// LIVE INDEX QUOTE
+// ==========================================
+
 app.get("/api/quote", async (req, res) => {
   try {
-    const index = getIndex(req);
+    const index = getIndex(req.query.index);
 
-    const data = await cached(
-      `quote-${index.id}`,
+    const result = await cached(
+      `quote-${index.key}`,
       2000,
-      async () => {
-        const result = await upstoxGet(makeUrl(
-          "https://api.upstox.com/v3/market-quote/quotes",
-          { instrument_key: index.key }
-        ));
-
-        const q = result.data?.[index.key] ||
-          Object.values(result.data || {})[0];
-
-        if (!q) throw new Error("Quote not available");
-
-        const ltp = Number(q.last_price || 0);
-        const close = Number(
-          q.prev_close_price || q.ohlc?.close || 0
-        );
-
-        return {
-          symbol: index.name,
-          ltp,
-          close,
-          change: ltp - close,
-          changePercent: close
-            ? ((ltp - close) / close) * 100
-            : 0,
-          volume: Number(q.volume || 0),
-          totalBuyQty: Number(q.total_buy_quantity || 0),
-          totalSellQty: Number(q.total_sell_quantity || 0),
-          timestamp: q.last_trade_time || null
-        };
-      }
+      () => upstoxGet(
+        "https://api.upstox.com/v2/market-quote/ltp" +
+        `?instrument_key=${encodeURIComponent(index.key)}`
+      )
     );
 
-    res.json(data);
-  } catch (error) {
-    res.status(502).json({ error: error.message });
-  }
-});
-
-// EXPIRIES
-app.get("/api/expiries", async (req, res) => {
-  try {
-    const index = getIndex(req);
-
-    const contracts = await cached(
-      `contracts-${index.id}`,
-      300000,
-      async () => {
-        const result = await upstoxGet(makeUrl(
-          "https://api.upstox.com/v2/option/contract",
-          { instrument_key: index.key }
-        ));
-
-        return result.data || [];
-      }
-    );
-
-    const today = new Date().toISOString().slice(0, 10);
-
-    const expiries = [...new Set(
-      contracts
-        .map(x => x.expiry)
-        .filter(x => x && x >= today)
-    )].sort();
+    const quoteData = result.data || {};
+    const first = Object.values(quoteData)[0] || {};
 
     res.json({
+      status: "success",
       index: index.name,
-      expiries,
-      contractsCount: contracts.length
+      instrumentKey: index.key,
+      ltp: nullable(first.last_price),
+      close: nullable(first.close_price),
+      timestamp: first.timestamp || null,
+      raw: first
     });
   } catch (error) {
-    res.status(502).json({ error: error.message });
+    apiError(res, error);
   }
 });
 
-// OPTION CHAIN + CORRECT OI
+// ==========================================
+// OPTION EXPIRIES
+// ==========================================
+
+app.get("/api/expiries", async (req, res) => {
+  try {
+    const index = getIndex(req.query.index);
+
+    const result = await cached(
+      `expiries-${index.key}`,
+      300000,
+      () => upstoxGet(
+        "https://api.upstox.com/v2/option/contract" +
+        `?instrument_key=${encodeURIComponent(index.key)}`
+      )
+    );
+
+    const rows = Array.isArray(result.data) ? result.data : [];
+
+    const expiries = [
+      ...new Set(
+        rows
+          .map(item => item.expiry)
+          .filter(Boolean)
+      )
+    ].sort();
+
+    res.json({
+      status: "success",
+      index: index.name,
+      expiries,
+      contractsCount: rows.length
+    });
+  } catch (error) {
+    apiError(res, error);
+  }
+});
+
+// ==========================================
+// OPTION CHAIN
+// ==========================================
+
 app.get("/api/option-chain", async (req, res) => {
   try {
-    const index = getIndex(req);
-    const expiry = String(req.query.expiry || "current_week");
+    const index = getIndex(req.query.index);
+    const expiry = String(req.query.expiry || "");
 
-    if (
-      ![
-        "current_week",
-        "next_week",
-        "far_week",
-        "current_month",
-        "next_month",
-        "far_month"
-      ].includes(expiry) &&
-      !/^\d{4}-\d{2}-\d{2}$/.test(expiry)
-    ) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(expiry)) {
       return res.status(400).json({
-        error: "Invalid expiry"
+        status: "error",
+        message: "Please provide expiry in YYYY-MM-DD format."
       });
     }
 
-    const data = await cached(
-      `chain-${index.id}-${expiry}`,
+    const result = await cached(
+      `chain-${index.key}-${expiry}`,
       5000,
-      async () => {
-        const result = await upstoxGet(makeUrl(
-          "https://api.upstox.com/v2/option/chain",
-          {
-            instrument_key: index.key,
-            expiry_date: expiry
-          }
-        ));
-
-        const sourceRows = result.data || [];
-
-        if (!sourceRows.length) {
-          return {
-            index: index.name,
-            expiry,
-            rows: [],
-            message: "Option chain unavailable"
-          };
-        }
-
-        let callOI = 0;
-        let putOI = 0;
-
-        let callChangeOI = 0;
-        let putChangeOI = 0;
-
-        let callVolume = 0;
-        let putVolume = 0;
-
-        let callBidQty = 0;
-        let putBidQty = 0;
-        let callAskQty = 0;
-        let putAskQty = 0;
-
-        let callChangeAvailable = true;
-        let putChangeAvailable = true;
-
-        const rows = sourceRows.map(item => {
-          const c = item.call_options?.market_data || {};
-          const p = item.put_options?.market_data || {};
-
-          const cOI = numberOrNull(c.oi);
-          const pOI = numberOrNull(p.oi);
-
-          const cPrevOI = numberOrNull(c.prev_oi);
-          const pPrevOI = numberOrNull(p.prev_oi);
-
-          // CE CHANGE OI
-          const cChange = (
-            cOI !== null && cPrevOI !== null
-          ) ? cOI - cPrevOI : null;
-
-          // PE CHANGE OI
-          const pChange = (
-            pOI !== null && pPrevOI !== null
-          ) ? pOI - pPrevOI : null;
-
-          if (cOI !== null) callOI += cOI;
-          if (pOI !== null) putOI += pOI;
-
-          if (cChange !== null) {
-            callChangeOI += cChange;
-          } else {
-            callChangeAvailable = false;
-          }
-
-          if (pChange !== null) {
-            putChangeOI += pChange;
-          } else {
-            putChangeAvailable = false;
-          }
-
-          callVolume += Number(c.volume || 0);
-          putVolume += Number(p.volume || 0);
-
-          callBidQty += Number(c.bid_qty || 0);
-          putBidQty += Number(p.bid_qty || 0);
-
-          callAskQty += Number(c.ask_qty || 0);
-          putAskQty += Number(p.ask_qty || 0);
-
-          return {
-            strike: Number(item.strike_price),
-
-            call: {
-              instrumentKey:
-                item.call_options?.instrument_key || null,
-
-              ltp: numberOrNull(c.ltp),
-              oi: cOI,
-              prevOI: cPrevOI,
-              oiChange: cChange,
-              changeOI: cChange,
-              oiChangeAvailable: cChange !== null,
-
-              volume: Number(c.volume || 0),
-              bid: numberOrNull(c.bid_price),
-              bidQty: Number(c.bid_qty || 0),
-              ask: numberOrNull(c.ask_price),
-              askQty: Number(c.ask_qty || 0)
-            },
-
-            put: {
-              instrumentKey:
-                item.put_options?.instrument_key || null,
-
-              ltp: numberOrNull(p.ltp),
-              oi: pOI,
-              prevOI: pPrevOI,
-              oiChange: pChange,
-              changeOI: pChange,
-              oiChangeAvailable: pChange !== null,
-
-              volume: Number(p.volume || 0),
-              bid: numberOrNull(p.bid_price),
-              bidQty: Number(p.bid_qty || 0),
-              ask: numberOrNull(p.ask_price),
-              askQty: Number(p.ask_qty || 0)
-            }
-          };
-        }).sort((a, b) => a.strike - b.strike);
-
-        // MAX PAIN
-        let maxPain = null;
-        let minimumPain = Infinity;
-
-        for (const settlement of rows) {
-          let pain = 0;
-
-          for (const row of rows) {
-            pain += Math.max(
-              0,
-              settlement.strike - row.strike
-            ) * (row.call.oi || 0);
-
-            pain += Math.max(
-              0,
-              row.strike - settlement.strike
-            ) * (row.put.oi || 0);
-          }
-
-          if (pain < minimumPain) {
-            minimumPain = pain;
-            maxPain = settlement.strike;
-          }
-        }
-
-        const totalOI = callOI + putOI;
-
-        return {
-          index: index.name,
-          expiry: sourceRows[0].expiry || expiry,
-          spot: Number(
-            sourceRows[0].underlying_spot_price || 0
-          ),
-
-          pcr: callOI ? putOI / callOI : 0,
-          maxPain,
-
-          callOI,
-          putOI,
-          totalOI,
-
-          callChangeOI: callChangeAvailable
-            ? callChangeOI : null,
-
-          putChangeOI: putChangeAvailable
-            ? putChangeOI : null,
-
-          totalChangeOI:
-            callChangeAvailable && putChangeAvailable
-              ? callChangeOI + putChangeOI
-              : null,
-
-          callChangeAvailable,
-          putChangeAvailable,
-
-          callVolume,
-          putVolume,
-
-          callBidQty,
-          putBidQty,
-          callAskQty,
-          putAskQty,
-
-          activity: callVolume > putVolume
-            ? "CE ACTIVITY HIGHER"
-            : putVolume > callVolume
-              ? "PE ACTIVITY HIGHER"
-              : "BALANCED",
-
-          rows
-        };
-      }
+      () => upstoxGet(
+        "https://api.upstox.com/v2/option/chain" +
+        `?instrument_key=${encodeURIComponent(index.key)}` +
+        `&expiry_date=${encodeURIComponent(expiry)}`
+      )
     );
 
-    res.json(data);
+    const sourceRows = Array.isArray(result.data) ? result.data : [];
 
+    let callOI = 0;
+    let putOI = 0;
+    let callChangeOI = 0;
+    let putChangeOI = 0;
+    let callVolume = 0;
+    let putVolume = 0;
+    let callBidQty = 0;
+    let putBidQty = 0;
+    let callAskQty = 0;
+    let putAskQty = 0;
+
+    let callChangeAvailable = false;
+    let putChangeAvailable = false;
+
+    const rows = sourceRows.map(item => {
+      const c = item.call_options?.market_data || {};
+      const p = item.put_options?.market_data || {};
+
+      const cOI = nullable(c.oi);
+      const pOI = nullable(p.oi);
+
+      const cPrevOI = nullable(c.prev_oi);
+      const pPrevOI = nullable(p.prev_oi);
+
+      const cChange =
+        cOI !== null && cPrevOI !== null
+          ? cOI - cPrevOI
+          : null;
+
+      const pChange =
+        pOI !== null && pPrevOI !== null
+          ? pOI - pPrevOI
+          : null;
+
+      if (cOI !== null) callOI += cOI;
+      if (pOI !== null) putOI += pOI;
+
+      if (cChange !== null) {
+        callChangeOI += cChange;
+        callChangeAvailable = true;
+      }
+
+      if (pChange !== null) {
+        putChangeOI += pChange;
+        putChangeAvailable = true;
+      }
+
+      callVolume += num(c.volume);
+      putVolume += num(p.volume);
+
+      callBidQty += num(c.bid_qty);
+      putBidQty += num(p.bid_qty);
+
+      callAskQty += num(c.ask_qty);
+      putAskQty += num(p.ask_qty);
+
+      const call = {
+        instrumentKey: item.call_options?.instrument_key || null,
+        oi: cOI,
+        prevOI: cPrevOI,
+        oiChange: cChange,
+        changeOI: cChange,
+        oiChangeAvailable: cChange !== null,
+        volume: num(c.volume),
+        ltp: num(c.ltp),
+        bid: num(c.bid_price),
+        bidQty: num(c.bid_qty),
+        ask: num(c.ask_price),
+        askQty: num(c.ask_qty)
+      };
+
+      const put = {
+        instrumentKey: item.put_options?.instrument_key || null,
+        oi: pOI,
+        prevOI: pPrevOI,
+        oiChange: pChange,
+        changeOI: pChange,
+        oiChangeAvailable: pChange !== null,
+        volume: num(p.volume),
+        ltp: num(p.ltp),
+        bid: num(p.bid_price),
+        bidQty: num(p.bid_qty),
+        ask: num(p.ask_price),
+        askQty: num(p.ask_qty)
+      };
+
+      return {
+        strike: num(item.strike_price),
+        strike_price: num(item.strike_price),
+        expiry: item.expiry,
+        call,
+        put,
+        call_options: item.call_options,
+        put_options: item.put_options
+      };
+    });
+
+    rows.sort((a, b) => a.strike - b.strike);
+
+    const spot = num(sourceRows[0]?.underlying_spot_price);
+    const pcr = putOI / (callOI || 1);
+
+    // MAX PAIN
+    let maxPain = null;
+    let lowestPain = Infinity;
+
+    for (const candidate of rows) {
+      let pain = 0;
+
+      for (const option of rows) {
+        const callOIValue = num(option.call.oi);
+        const putOIValue = num(option.put.oi);
+
+        pain += Math.max(0, candidate.strike - option.strike) * callOIValue;
+        pain += Math.max(0, option.strike - candidate.strike) * putOIValue;
+      }
+
+      if (pain < lowestPain) {
+        lowestPain = pain;
+        maxPain = candidate.strike;
+      }
+    }
+
+    res.json({
+      status: "success",
+      index: index.name,
+      expiry,
+      spot,
+      pcr,
+      maxPain,
+
+      callOI,
+      putOI,
+      totalOI: callOI + putOI,
+
+      callChangeOI,
+      putChangeOI,
+      totalChangeOI: callChangeOI + putChangeOI,
+
+      callChangeAvailable,
+      putChangeAvailable,
+
+      callVolume,
+      putVolume,
+
+      callBidQty,
+      putBidQty,
+      callAskQty,
+      putAskQty,
+
+      activity:
+        callVolume > putVolume
+          ? "CE ACTIVITY HIGHER"
+          : putVolume > callVolume
+            ? "PE ACTIVITY HIGHER"
+            : "ACTIVITY BALANCED",
+
+      rows
+    });
   } catch (error) {
-    res.status(502).json({ error: error.message });
+    apiError(res, error);
   }
 });
 
+// ==========================================
 // CANDLE DATA
-async function getCandles(index, interval) {
-  return cached(
-    `candles-${index.id}-${interval}`,
-    20000,
-    async () => {
-      const encoded = encodeURIComponent(index.key);
+// ==========================================
 
-      const url =
-        `https://api.upstox.com/v3/historical-candle/intraday/` +
-        `${encoded}/minutes/${interval}`;
-
-      const result = await upstoxGet(url);
-
-      return result.data?.candles || [];
-    }
+async function getCandles(instrumentKey) {
+  const result = await cached(
+    `candles-${instrumentKey}`,
+    10000,
+    () => upstoxGet(
+      "https://api.upstox.com/v3/historical-candle/intraday/" +
+      `${encodeURIComponent(instrumentKey)}/minutes/1`
+    )
   );
+
+  const candles = result.data?.candles || [];
+
+  // Upstox candle format:
+  // [timestamp, open, high, low, close, volume, oi]
+
+  return candles
+    .map(c => ({
+      time: c[0],
+      timestamp: new Date(c[0]).getTime(),
+      open: num(c[1]),
+      high: num(c[2]),
+      low: num(c[3]),
+      close: num(c[4]),
+      volume: num(c[5]),
+      oi: num(c[6])
+    }))
+    .filter(c => Number.isFinite(c.timestamp))
+    .sort((a, b) => a.timestamp - b.timestamp);
 }
 
+// ==========================================
 // CANDLE AGGREGATION
-function aggregateCandles(candles, size) {
-  const sorted = [...candles].reverse();
+// ==========================================
+
+function aggregateCandles(candles, minutes) {
   const groups = new Map();
 
-  for (const c of sorted) {
-    const time = Date.parse(c[0]);
-    const bucket = Math.floor(time / (size * 60000));
+  for (const candle of candles) {
+    const date = new Date(candle.timestamp);
+    const bucket = Math.floor(candle.timestamp / (minutes * 60000));
 
     if (!groups.has(bucket)) {
       groups.set(bucket, {
-        time: c[0],
-        open: Number(c[1]),
-        high: Number(c[2]),
-        low: Number(c[3]),
-        close: Number(c[4]),
-        volume: Number(c[5] || 0)
+        time: date.toISOString(),
+        timestamp: bucket * minutes * 60000,
+        open: candle.open,
+        high: candle.high,
+        low: candle.low,
+        close: candle.close,
+        volume: candle.volume
       });
     } else {
-      const g = groups.get(bucket);
-      g.high = Math.max(g.high, Number(c[2]));
-      g.low = Math.min(g.low, Number(c[3]));
-      g.close = Number(c[4]);
-      g.volume += Number(c[5] || 0);
+      const item = groups.get(bucket);
+
+      item.high = Math.max(item.high, candle.high);
+      item.low = Math.min(item.low, candle.low);
+      item.close = candle.close;
+      item.volume += candle.volume;
     }
   }
 
-  return [...groups.values()];
+  return [...groups.values()].sort(
+    (a, b) => a.timestamp - b.timestamp
+  );
 }
 
+// ==========================================
 // EMA
+// ==========================================
+
 function ema(values, period) {
   if (values.length < period) return null;
 
   const multiplier = 2 / (period + 1);
 
-  let result = values.slice(0, period)
+  let value = values
+    .slice(0, period)
     .reduce((a, b) => a + b, 0) / period;
 
   for (let i = period; i < values.length; i++) {
-    result =
-      (values[i] - result) * multiplier + result;
+    value = values[i] * multiplier + value * (1 - multiplier);
   }
 
-  return result;
+  return value;
 }
 
-// TIMEFRAME ANALYSIS
-function timeframeAnalysis(candles) {
-  const data = [...candles].reverse();
+// ==========================================
+// RSI
+// ==========================================
 
-  if (data.length < 50) {
-    return {
-      trend: "INSUFFICIENT DATA",
-      ema20: null,
-      ema50: null,
-      candles: data.length
-    };
+function rsi(values, period = 14) {
+  if (values.length <= period) return null;
+
+  let gains = 0;
+  let losses = 0;
+
+  for (let i = values.length - period; i < values.length; i++) {
+    const change = values[i] - values[i - 1];
+
+    if (change > 0) gains += change;
+    if (change < 0) losses += Math.abs(change);
   }
 
-  const closes = data.map(c => Number(c[4]));
+  const avgGain = gains / period;
+  const avgLoss = losses / period;
+
+  if (avgLoss === 0) return 100;
+
+  const rs = avgGain / avgLoss;
+
+  return 100 - 100 / (1 + rs);
+}
+
+// ==========================================
+// ATR
+// ==========================================
+
+function atr(candles, period = 14) {
+  if (candles.length <= period) return null;
+
+  const ranges = [];
+
+  for (let i = 1; i < candles.length; i++) {
+    const current = candles[i];
+    const previous = candles[i - 1];
+
+    ranges.push(
+      Math.max(
+        current.high - current.low,
+        Math.abs(current.high - previous.close),
+        Math.abs(current.low - previous.close)
+      )
+    );
+  }
+
+  const recent = ranges.slice(-period);
+
+  return recent.reduce((a, b) => a + b, 0) / recent.length;
+}
+
+// ==========================================
+// TREND
+// ==========================================
+
+function trend(candles) {
+  const closes = candles.map(c => c.close);
 
   const e20 = ema(closes, 20);
   const e50 = ema(closes, 50);
   const last = closes[closes.length - 1];
 
-  let trend = "NEUTRAL";
-
-  if (last > e20 && e20 > e50) trend = "BULLISH";
-  if (last < e20 && e20 < e50) trend = "BEARISH";
-
-  return {
-    trend,
-    close: last,
-    ema20: e20,
-    ema50: e50,
-    candles: data.length
-  };
-}
-
-// MARKET STRUCTURE
-function structureAnalysis(candles) {
-  const data = [...candles].reverse().slice(-60);
-
-  if (data.length < 10) {
+  if (e20 === null || e50 === null || last === undefined) {
     return {
-      status: "INSUFFICIENT DATA",
-      direction: "NEUTRAL"
+      trend: "WAITING FOR DATA",
+      ema20: e20,
+      ema50: e50
     };
   }
 
-  const highs = data.map(c => Number(c[2]));
-  const lows = data.map(c => Number(c[3]));
+  let direction = "SIDEWAYS";
 
-  const lastHigh = Math.max(...highs.slice(-10, -1));
-  const lastLow = Math.min(...lows.slice(-10, -1));
-  const close = Number(data[data.length - 1][4]);
-
-  let direction = "RANGE";
-  let structure = "SIDEWAYS";
-
-  if (close > lastHigh) {
+  if (e20 > e50 && last > e20) {
     direction = "BULLISH";
-    structure = "BOS UP";
-  } else if (close < lastLow) {
+  } else if (e20 < e50 && last < e20) {
     direction = "BEARISH";
-    structure = "BOS DOWN";
   }
 
   return {
-    status: "AVAILABLE",
-    direction,
-    structure,
-    resistance: lastHigh,
-    support: lastLow,
-    candles: data.length
+    trend: direction,
+    ema20: e20,
+    ema50: e50
   };
 }
 
-// TECHNICAL ANALYSIS
+// ==========================================
+// BASIC MARKET STRUCTURE
+// ==========================================
+
+function marketStructure(candles) {
+  if (candles.length < 10) {
+    return {
+      trend: "WAITING FOR DATA",
+      bos: "NOT CONFIRMED",
+      choch: "NOT CONFIRMED",
+      swingHigh: null,
+      swingLow: null,
+      support: null,
+      resistance: null
+    };
+  }
+
+  const recent = candles.slice(-20);
+  const previous = candles.slice(-40, -20);
+
+  const swingHigh = Math.max(...recent.map(c => c.high));
+  const swingLow = Math.min(...recent.map(c => c.low));
+
+  const previousHigh = previous.length
+    ? Math.max(...previous.map(c => c.high))
+    : swingHigh;
+
+  const previousLow = previous.length
+    ? Math.min(...previous.map(c => c.low))
+    : swingLow;
+
+  const last = recent[recent.length - 1].close;
+
+  let direction = "SIDEWAYS";
+  let bos = "NOT CONFIRMED";
+  let choch = "NOT CONFIRMED";
+
+  if (last > previousHigh) {
+    direction = "BULLISH";
+    bos = "BULLISH BOS";
+  } else if (last < previousLow) {
+    direction = "BEARISH";
+    bos = "BEARISH BOS";
+  }
+
+  const oldTrend = previous.length
+    ? trend(previous).trend
+    : "SIDEWAYS";
+
+  if (oldTrend === "BULLISH" && direction === "BEARISH") {
+    choch = "BEARISH CHoCH";
+  } else if (oldTrend === "BEARISH" && direction === "BULLISH") {
+    choch = "BULLISH CHoCH";
+  }
+
+  return {
+    trend: direction,
+    bos,
+    choch,
+    swingHigh,
+    swingLow,
+    support: swingLow,
+    resistance: swingHigh,
+    note: "Basic candle breakout calculation; not a full institutional SMC model."
+  };
+}
+
+// ==========================================
+// LAST ONE HOUR ACTIVITY
+// ==========================================
+
+function lastHourActivity(candles) {
+  const last = candles.slice(-60);
+
+  if (!last.length) {
+    return {
+      status: "NO DATA",
+      high: null,
+      low: null,
+      change: null,
+      volume: 0,
+      candles: []
+    };
+  }
+
+  const first = last[0];
+  const latest = last[last.length - 1];
+
+  const high = Math.max(...last.map(c => c.high));
+  const low = Math.min(...last.map(c => c.low));
+  const volume = last.reduce((sum, c) => sum + c.volume, 0);
+
+  return {
+    status: "AVAILABLE",
+    open: first.open,
+    close: latest.close,
+    high,
+    low,
+    change: latest.close - first.open,
+    changePercent:
+      first.open
+        ? ((latest.close - first.open) / first.open) * 100
+        : 0,
+    volume,
+    candles: last
+  };
+}
+
+// ==========================================
+// TECHNICAL ANALYSIS API
+// ==========================================
+
 app.get("/api/analysis", async (req, res) => {
   try {
-    const index = getIndex(req);
+    const index = getIndex(req.query.index);
+    const candles1m = await getCandles(index.key);
 
-    const candles = await getCandles(index, 1);
-
-    const one = timeframeAnalysis(candles);
-
-    const five = timeframeAnalysis(
-      aggregateCandles(candles, 5)
-        .map(c => [
-          c.time, c.open, c.high,
-          c.low, c.close, c.volume
-        ])
-    );
-
-    const fifteen = timeframeAnalysis(
-      aggregateCandles(candles, 15)
-        .map(c => [
-          c.time, c.open, c.high,
-          c.low, c.close, c.volume
-        ])
-    );
-
-    const structure = structureAnalysis(candles);
-
-    const latest = candles[0];
-    const latestTime = latest
-      ? Date.parse(latest[0])
-      : 0;
-
-    const fresh = latestTime &&
-      Date.now() - latestTime < 3 * 60 * 1000;
-
-    const bullish =
-      one.trend === "BULLISH" &&
-      five.trend === "BULLISH" &&
-      fifteen.trend === "BULLISH" &&
-      structure.direction === "BULLISH";
-
-    const bearish =
-      one.trend === "BEARISH" &&
-      five.trend === "BEARISH" &&
-      fifteen.trend === "BEARISH" &&
-      structure.direction === "BEARISH";
-
-    let signal = "WAIT";
-    let reason = "Trend confirmation not complete.";
-
-    if (!fresh) {
-      reason = "Live candle data is stale or market is closed.";
-    } else if (bullish) {
-      signal = "CE BUY";
-      reason = "1m, 5m and 15m bullish confirmation.";
-    } else if (bearish) {
-      signal = "PE BUY";
-      reason = "1m, 5m and 15m bearish confirmation.";
+    if (!candles1m.length) {
+      return res.json({
+        status: "success",
+        index: index.name,
+        message: "No candle data available.",
+        signal: "WAIT",
+        reason: "Waiting for market data."
+      });
     }
 
-    const lastPrice = Number(latest?.[4] || 0);
+    const candles5m = aggregateCandles(candles1m, 5);
+    const candles15m = aggregateCandles(candles1m, 15);
+
+    const t1 = trend(candles1m);
+    const t5 = trend(candles5m);
+    const t15 = trend(candles15m);
+
+    const structure = marketStructure(candles1m);
+    const lastHour = lastHourActivity(candles1m);
+
+    const closes = candles1m.map(c => c.close);
+    const current = closes[closes.length - 1];
+
+    const currentATR = atr(candles1m);
+    const currentRSI = rsi(closes);
+
+    let signal = "WAIT";
+    let reason = "Timeframe confirmation is not aligned.";
+
+    if (
+      t1.trend === "BULLISH" &&
+      t5.trend === "BULLISH" &&
+      t15.trend === "BULLISH"
+    ) {
+      signal = "CE";
+      reason = "1m, 5m and 15m trends are bullish.";
+    } else if (
+      t1.trend === "BEARISH" &&
+      t5.trend === "BEARISH" &&
+      t15.trend === "BEARISH"
+    ) {
+      signal = "PE";
+      reason = "1m, 5m and 15m trends are bearish.";
+    }
+
+    let stopLoss = null;
+    let target1 = null;
+    let target2 = null;
+
+    if (currentATR !== null && signal === "CE") {
+      stopLoss = current - currentATR * 1.2;
+      target1 = current + currentATR * 1.5;
+      target2 = current + currentATR * 2.5;
+    }
+
+    if (currentATR !== null && signal === "PE") {
+      stopLoss = current + currentATR * 1.2;
+      target1 = current - currentATR * 1.5;
+      target2 = current - currentATR * 2.5;
+    }
+
+    const scalper = {
+      signal: "WAIT",
+      status: "10-SECOND CONFIRMATION NOT CONNECTED",
+      note: "A live market WebSocket feed is required for 10-second confirmation."
+    };
 
     res.json({
-      symbol: index.name,
-      updatedAt: latest?.[0] || null,
-      dataFresh: Boolean(fresh),
+      status: "success",
+      index: index.name,
+      ltp: current,
 
-      timeframes: {
-        "1m": one,
-        "5m": five,
-        "15m": fifteen
+      trends: {
+        "1m": t1.trend,
+        "5m": t5.trend,
+        "15m": t15.trend
       },
 
-      lastHour: structure,
+      timeframes: {
+        "1m": t1,
+        "5m": t5,
+        "15m": t15
+      },
+
+      indicators: {
+        ema20: t1.ema20,
+        ema50: t1.ema50,
+        rsi: currentRSI,
+        atr: currentATR
+      },
+
+      marketStructure: structure,
+      lastHour,
+
+      oiBuildup: {
+        status: "WAITING FOR OPTION CHAIN",
+        note: "OI buildup classification needs price and OI movement together."
+      },
+
+      depth: {
+        status: "OPTION CHAIN BID/ASK SUMMARY ONLY",
+        note: "This is not full five-level market depth."
+      },
 
       signal,
       reason,
+      entry: signal === "WAIT" ? null : current,
+      stopLoss,
+      target1,
+      target2,
 
-      entry: signal === "WAIT" ? null : lastPrice,
-      stopLoss: null,
-      target1: null,
-      target2: null,
-
-      scalper: {
-        status: "WAITING_FOR_10_SECOND_LIVE_FEED",
-        entryTimeframe: "1m",
-        confirmationTimeframe: "10s",
-        signal: "WAIT",
-        message: "10-second confirmation requires live WebSocket tick data."
-      },
-
-      warning: "Analysis only. Not a guaranteed trading signal."
+      scalper
     });
-
   } catch (error) {
-    res.status(502).json({ error: error.message });
+    apiError(res, error);
   }
 });
 
-// HOME
+// ==========================================
+// HOME FALLBACK
+// ==========================================
+
 app.get("/", (req, res) => {
   res.sendFile(path.join(__dirname, "public", "index.html"));
 });
 
+// ==========================================
+// SERVER START
+// ==========================================
+
 app.listen(PORT, () => {
-  console.log(
-    `RUSHI NIFTY LIVE PRO running on port ${PORT}`
-  );
+  console.log(`RUSHI NIFTY LIVE PRO running on port ${PORT}`);
 });
