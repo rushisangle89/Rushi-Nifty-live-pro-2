@@ -261,27 +261,59 @@ let currentMode="normal";
 let lastChain=null;
 
 function put(id,value){
- $(id).textContent=value===undefined||value===null||value===""?"--":value;
+ const el=$(id);
+ if(!el)return;
+ el.textContent=value===undefined||value===null||value===""?"--":value;
 }
+
+/* FIXED OI / CHANGE OI MAPPING */
 function side(row,name){
  const x=row?.[name]||{};
  const m=x.market_data||x.marketData||x;
- const oi=n(m.oi??m.open_interest??m.openInterest);
- const prev=n(m.prev_oi??m.prevOi);
+
+ function pick(keys){
+  for(const obj of [m,x]){
+   for(const key of keys){
+    if(obj && obj[key]!==undefined && obj[key]!==null){
+     return obj[key];
+    }
+   }
+  }
+  return undefined;
+ }
+
+ const oiValue=pick(["oi","open_interest","openInterest"]);
+ const prevValue=pick(["prevOI","prev_oi","prevOi"]);
+ const changeValue=pick([
+  "oiChange","changeOI","change_oi","changeOi",
+  "oi_change","open_interest_change"
+ ]);
+
+ let chg;
+ if(changeValue!==undefined){
+  chg=n(changeValue);
+ }else if(prevValue!==undefined && oiValue!==undefined){
+  chg=n(oiValue)-n(prevValue);
+ }else{
+  chg=0;
+ }
+
  return {
-  oi,
-  chg:n(m.change_oi??m.changeOi??m.oi_change??(oi-prev)),
-  vol:n(m.volume??m.vol),
-  ltp:n(m.ltp??m.last_price??x.ltp),
-  bid:n(m.bidQty??m.bid_qty??m.total_buy_qty??m.buy_qty),
-  ask:n(m.askQty??m.ask_qty??m.total_sell_qty??m.sell_qty)
+  oi:n(oiValue),
+  chg,
+  vol:n(pick(["volume","vol"])),
+  ltp:n(pick(["ltp","last_price","lastPrice"])),
+  bid:n(pick(["bidQty","bid_qty","total_buy_qty","buy_qty"])),
+  ask:n(pick(["askQty","ask_qty","total_sell_qty","sell_qty"]))
  };
 }
+
 function showTrend(v){
  if(v===undefined||v===null)return "WAITING FOR DATA";
  if(typeof v==="string")return v.toUpperCase();
  return n(v)>0?"BULLISH":n(v)<0?"BEARISH":"NEUTRAL";
 }
+
 function field(obj,keys){
  for(const k of keys){
   const v=k.split(".").reduce((a,b)=>a?.[b],obj);
@@ -298,7 +330,9 @@ async function loadQuote(){
   put("spot",fmt(d.ltp));
   put("change",(n(d.change)>0?"+":"")+fmt(d.change)+" ("+fmt(d.changePercent)+"%)");
   $("change").className=n(d.change)>=0?"green":"red";
- }catch(e){put("spot","ERROR")}
+ }catch(e){
+  put("spot","ERROR");
+ }
 }
 
 async function loadExpiries(){
@@ -310,25 +344,34 @@ async function loadExpiries(){
   el.innerHTML="";
   list.forEach(x=>{
    const o=document.createElement("option");
-   o.value=x;o.textContent=x;el.appendChild(o);
+   o.value=x;
+   o.textContent=x;
+   el.appendChild(o);
   });
   if(list.includes(old))el.value=old;
   if(el.value)await loadChain();
- }catch(e){put("chainInfo","Expiry API error")}
+ }catch(e){
+  put("chainInfo","Expiry API error");
+ }
 }
 
 function renderITM(rows,spot){
  const calls=rows.filter(r=>n(r.strike)<spot)
   .sort((a,b)=>n(b.strike)-n(a.strike)).slice(0,5);
+
  const puts=rows.filter(r=>n(r.strike)>spot)
   .sort((a,b)=>n(a.strike)-n(b.strike)).slice(0,5);
 
  function draw(list,name,bodyId,totalId){
   let sum={oi:0,chg:0,vol:0};
   let html="";
+
   list.forEach(r=>{
    const d=side(r,name);
-   sum.oi+=d.oi;sum.chg+=d.chg;sum.vol+=d.vol;
+   sum.oi+=d.oi;
+   sum.chg+=d.chg;
+   sum.vol+=d.vol;
+
    html+=`<tr>
    <td class="yellow">${fmt(r.strike)}</td>
    <td>${fmt(d.ltp)}</td>
@@ -336,12 +379,17 @@ function renderITM(rows,spot){
    <td>${fmt(d.chg)}</td>
    <td>${fmt(d.vol)}</td></tr>`;
   });
-  if(!list.length)html='<tr><td colspan="5">No ITM strikes available</td></tr>';
+
+  if(!list.length){
+   html='<tr><td colspan="5">No ITM strikes available</td></tr>';
+  }
+
   $(bodyId).innerHTML=html;
   $(totalId).innerHTML=`<tr class="total">
    <td>TOTAL</td><td>--</td><td>${fmt(sum.oi)}</td>
    <td>${fmt(sum.chg)}</td><td>${fmt(sum.vol)}</td></tr>`;
  }
+
  draw(calls,"call","itmCE","totalCE");
  draw(puts,"put","itmPE","totalPE");
 }
@@ -349,56 +397,106 @@ function renderITM(rows,spot){
 async function loadChain(){
  const expiry=$("expiry").value;
  if(!expiry)return;
+
  try{
   const r=await fetch("/api/option-chain?index="+$("index").value+"&expiry="+expiry);
   const d=await r.json();
+
   if(!r.ok)throw Error(d.message||"Option chain unavailable");
+
   lastChain=d;
   const rows=(d.rows||[]).slice().sort((a,b)=>n(a.strike)-n(b.strike));
   const spot=n(d.spot);
+
   renderITM(rows,spot);
 
   let ai=0,min=Infinity;
   rows.forEach((x,i)=>{
    const diff=Math.abs(n(x.strike)-spot);
-   if(diff<min){min=diff;ai=i}
+   if(diff<min){
+    min=diff;
+    ai=i;
+   }
   });
-  const nearby=rows.slice(Math.max(0,ai-7),Math.min(rows.length,ai+8));
+
+  const nearby=rows.slice(
+   Math.max(0,ai-7),
+   Math.min(rows.length,ai+8)
+  );
+
   let ce={oi:0,chg:0,vol:0,bid:0,ask:0};
   let pe={oi:0,chg:0,vol:0,bid:0,ask:0};
   let html="";
+
   nearby.forEach(row=>{
-   const c=side(row,"call"),p=side(row,"put");
+   const c=side(row,"call");
+   const p=side(row,"put");
+
    ["oi","chg","vol","bid","ask"].forEach(k=>{
-    ce[k]+=c[k];pe[k]+=p[k];
+    ce[k]+=c[k];
+    pe[k]+=p[k];
    });
+
    html+=`<tr>
-    <td>${fmt(c.oi)}</td><td>${fmt(c.chg)}</td><td>${fmt(c.vol)}</td>
+    <td>${fmt(c.oi)}</td>
+    <td>${fmt(c.chg)}</td>
+    <td>${fmt(c.vol)}</td>
     <td class="yellow">${fmt(row.strike)}</td>
-    <td>${fmt(p.vol)}</td><td>${fmt(p.chg)}</td><td>${fmt(p.oi)}</td>
+    <td>${fmt(p.vol)}</td>
+    <td>${fmt(p.chg)}</td>
+    <td>${fmt(p.oi)}</td>
    </tr>`;
   });
+
   html+=`<tr class="total">
-   <td>${fmt(ce.oi)}</td><td>${fmt(ce.chg)}</td><td>${fmt(ce.vol)}</td>
-   <td>TOTAL</td><td>${fmt(pe.vol)}</td><td>${fmt(pe.chg)}</td><td>${fmt(pe.oi)}</td>
+   <td>${fmt(ce.oi)}</td>
+   <td>${fmt(ce.chg)}</td>
+   <td>${fmt(ce.vol)}</td>
+   <td>TOTAL</td>
+   <td>${fmt(pe.vol)}</td>
+   <td>${fmt(pe.chg)}</td>
+   <td>${fmt(pe.oi)}</td>
   </tr>`;
+
   $("chainRows").innerHTML=html;
 
-  put("ceoi",fmt(ce.oi));put("peoi",fmt(pe.oi));
-  put("cechg",fmt(ce.chg));put("pechg",fmt(pe.chg));
-  put("cevol",fmt(ce.vol));put("pevol",fmt(pe.vol));
-  put("cebid",fmt(ce.bid));put("ceask",fmt(ce.ask));
-  put("pebid",fmt(pe.bid));put("peask",fmt(pe.ask));
+  put("ceoi",fmt(ce.oi));
+  put("peoi",fmt(pe.oi));
+  put("cechg",fmt(ce.chg));
+  put("pechg",fmt(pe.chg));
+  put("cevol",fmt(ce.vol));
+  put("pevol",fmt(pe.vol));
+
+  put("cebid",fmt(ce.bid));
+  put("ceask",fmt(ce.ask));
+  put("pebid",fmt(pe.bid));
+  put("peask",fmt(pe.ask));
 
   const pcr=ce.oi?pe.oi/ce.oi:0;
+
   put("pcr",pcr.toFixed(2));
   put("overviewPCR",pcr.toFixed(2));
   put("maxpain",fmt(d.maxPain));
   put("overviewPain",fmt(d.maxPain));
-  put("activity",ce.vol>pe.vol?"CE HIGHER":pe.vol>ce.vol?"PE HIGHER":"BALANCED");
-  put("bias",pcr>1?"PUT OI HIGHER":pcr<1?"CALL OI HIGHER":"BALANCED");
-  put("chainInfo",d.index+" | Expiry: "+d.expiry+" | Spot: "+fmt(spot)+" | "+nearby.length+" strikes");
+
+  put("activity",
+   ce.vol>pe.vol?"CE HIGHER":
+   pe.vol>ce.vol?"PE HIGHER":"BALANCED"
+  );
+
+  put("bias",
+   pcr>1?"PUT OI HIGHER":
+   pcr<1?"CALL OI HIGHER":"BALANCED"
+  );
+
+  put("chainInfo",
+   d.index+" | Expiry: "+d.expiry+
+   " | Spot: "+fmt(spot)+
+   " | "+nearby.length+" strikes"
+  );
+
   put("connection","CONNECTED");
+
  }catch(e){
   put("chainInfo","Option chain error: "+e.message);
   put("connection","ERROR");
@@ -409,12 +507,14 @@ async function loadAnalysis(){
  try{
   const r=await fetch("/api/analysis?index="+$("index").value);
   const d=await r.json();
+
   if(!r.ok)throw Error("Analysis unavailable");
+
   const t=d.trends||{};
+
   put("t1",showTrend(t["1m"]??d.trend1));
   put("t5",showTrend(t["5m"]??d.trend5));
   put("t15",showTrend(t["15m"]??d.trend15));
-  put("structure",field(d,["lastHour.structure","structure"])??"WAITING FOR DATA");
 
   put("ema",field(d,["ema.status","ema","indicators.ema"])??"WAITING FOR DATA");
   put("adx",field(d,["indicators.adx","adx"])??"WAITING FOR DATA");
@@ -458,11 +558,17 @@ async function loadAnalysis(){
   put("imbalance",field(d,["depth.imbalance","imbalance"])??"WAITING FOR DATA");
 
   const depth=field(d,["depth.levels","depth"]);
+
   if(Array.isArray(depth)&&depth.length){
    $("depthRows").innerHTML=depth.slice(0,5).map((x,i)=>`<tr>
-    <td>${i+1}</td><td>${fmt(x.bidPrice)}</td><td>${fmt(x.bidQty)}</td>
-    <td>${fmt(x.askPrice)}</td><td>${fmt(x.askQty)}</td></tr>`).join("");
+    <td>${i+1}</td>
+    <td>${fmt(x.bidPrice)}</td>
+    <td>${fmt(x.bidQty)}</td>
+    <td>${fmt(x.askPrice)}</td>
+    <td>${fmt(x.askQty)}</td>
+   </tr>`).join("");
   }
+
  }catch(e){
   put("signal","WAIT");
   put("signalReason","Analysis API unavailable. Check backend.");
@@ -472,14 +578,21 @@ async function loadAnalysis(){
 function setMode(mode){
  currentMode=mode;
  put("modeName",mode.toUpperCase());
+
  document.querySelectorAll("[data-mode]").forEach(b=>{
   b.classList.toggle("active",b.dataset.mode===mode);
  });
+
  put("tenSec","NOT CONNECTED");
 }
 
 async function refreshAll(){
- await Promise.all([loadQuote(),loadChain(),loadAnalysis()]);
+ await Promise.all([
+  loadQuote(),
+  loadChain(),
+  loadAnalysis()
+ ]);
+
  put("lastUpdate","Last update: "+new Date().toLocaleTimeString());
  put("footerTime","Updated: "+new Date().toLocaleTimeString());
 }
@@ -489,15 +602,18 @@ $("index").addEventListener("change",async()=>{
  await loadExpiries();
  await loadAnalysis();
 });
+
 $("expiry").addEventListener("change",loadChain);
 
 setMode("normal");
 loadQuote();
 loadExpiries();
 loadAnalysis();
+
 setInterval(loadQuote,2500);
 setInterval(loadChain,5000);
 setInterval(loadAnalysis,10000);
+
 setInterval(()=>{
  put("footerTime","Dashboard refreshed: "+new Date().toLocaleTimeString());
 },2500);
