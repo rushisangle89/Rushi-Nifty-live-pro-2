@@ -8,34 +8,16 @@
 
 <style>
 *{box-sizing:border-box}
-body{
- margin:0;padding:12px;background:#080d18;color:#e8edf7;
- font-family:Arial,sans-serif
-}
-header{
- display:flex;justify-content:space-between;align-items:center;
- flex-wrap:wrap;gap:10px;margin-bottom:14px
-}
+body{margin:0;padding:12px;background:#080d18;color:#e8edf7;font-family:Arial,sans-serif}
+header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px}
 h1{font-size:21px;margin:0;color:#fff}
-button,select{
- background:#17243a;color:#fff;border:1px solid #344968;
- padding:10px 14px;border-radius:8px;font-weight:bold
-}
+button,select{background:#17243a;color:#fff;border:1px solid #344968;padding:10px 14px;border-radius:8px;font-weight:bold}
 button{cursor:pointer;background:#1765d1}
 .nav{display:flex;gap:8px}
-.card{
- background:#111c2e;border:1px solid #263955;
- border-radius:12px;padding:12px;margin-bottom:12px;
- min-width:0
-}
+.card{background:#111c2e;border:1px solid #263955;border-radius:12px;padding:12px;margin-bottom:12px;min-width:0}
 .section-title{font-size:14px;font-weight:bold;margin-bottom:12px;color:#9fc5ff}
-.grid{
- display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px
-}
-.metric{
- background:#0a1424;border-radius:8px;padding:10px;
- min-width:0
-}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.metric{background:#0a1424;border-radius:8px;padding:10px;min-width:0}
 .metric small{display:block;color:#8fa2bd;font-size:11px}
 .metric strong{display:block;font-size:17px;margin-top:6px;overflow-wrap:anywhere}
 .green{color:#20d58a!important}
@@ -45,14 +27,8 @@ button{cursor:pointer;background:#1765d1}
 .controls{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
 .controls select{flex:1;min-width:120px}
 .table-wrap{overflow-x:auto}
-table{
- width:100%;border-collapse:collapse;min-width:650px;
- font-size:12px;text-align:center
-}
-th{
- background:#1b2c46;color:#bcd4f7;padding:10px 5px;
- position:sticky;top:0
-}
+table{width:100%;border-collapse:collapse;min-width:650px;font-size:12px;text-align:center}
+th{background:#1b2c46;color:#bcd4f7;padding:10px 5px;position:sticky;top:0}
 td{padding:9px 5px;border-bottom:1px solid #26364c}
 tr:nth-child(even){background:#0d192a}
 .total-row{background:#263b59!important;font-weight:bold;color:#fff}
@@ -60,19 +36,22 @@ tr:nth-child(even){background:#0d192a}
 .pe{color:#ff626e}
 #chart{height:390px;width:100%;overflow:hidden}
 .status{font-size:12px;color:#9aabc3;margin-top:8px}
-.analysis-grid{
- display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px
-}
-.analysis-item{
- background:#0a1424;padding:10px;border-radius:8px
-}
+.analysis-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.analysis-item{background:#0a1424;padding:10px;border-radius:8px}
 .analysis-item small{display:block;color:#8fa2bd;font-size:11px}
 .analysis-item strong{display:block;margin-top:5px;font-size:15px}
+.option-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.option-box{background:#0a1424;border:1px solid #263955;border-radius:9px;padding:10px;min-width:0}
+.option-box h3{font-size:13px;margin:0 0 10px;color:#9fc5ff}
+.option-box p{font-size:12px;margin:7px 0;color:#aebed4}
+.option-box b{color:#fff}
+.prediction{font-size:20px;font-weight:bold;margin:8px 0}
+.tag{display:inline-block;padding:5px 8px;border-radius:5px;background:#1b2c46;font-size:11px}
 @media(max-width:600px){
- body{padding:8px}
- h1{font-size:17px}
+ body{padding:8px}h1{font-size:17px}
  .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
  .analysis-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .option-grid{grid-template-columns:1fr}
  #chart{height:330px}
 }
 </style>
@@ -102,24 +81,11 @@ tr:nth-child(even){background:#0d192a}
    <option value="">Loading Expiry...</option>
   </select>
  </div>
-
  <div class="grid">
-  <div class="metric">
-   <small>INDEX SPOT</small>
-   <strong id="spot">--</strong>
-  </div>
-  <div class="metric">
-   <small>MARKET BIAS</small>
-   <strong id="bias" class="neutral">--</strong>
-  </div>
-  <div class="metric">
-   <small>TRADE SIGNAL</small>
-   <strong id="signal" class="neutral">--</strong>
-  </div>
-  <div class="metric">
-   <small>OPTION PCR</small>
-   <strong id="pcr">--</strong>
-  </div>
+  <div class="metric"><small>INDEX SPOT</small><strong id="spot">--</strong></div>
+  <div class="metric"><small>MARKET BIAS</small><strong id="bias" class="neutral">--</strong></div>
+  <div class="metric"><small>TRADE SIGNAL</small><strong id="signal" class="neutral">--</strong></div>
+  <div class="metric"><small>OPTION PCR</small><strong id="pcr">--</strong></div>
  </div>
  <div class="status" id="connection">Connecting...</div>
 </div>
@@ -132,22 +98,10 @@ tr:nth-child(even){background:#0d192a}
 <div class="card">
  <div class="section-title">MARKET TREND</div>
  <div class="grid">
-  <div class="metric">
-   <small>1 MIN TREND</small>
-   <strong id="trend1" class="neutral">--</strong>
-  </div>
-  <div class="metric">
-   <small>5 MIN TREND</small>
-   <strong id="trend5" class="neutral">--</strong>
-  </div>
-  <div class="metric">
-   <small>15 MIN TREND</small>
-   <strong id="trend15" class="neutral">--</strong>
-  </div>
-  <div class="metric">
-   <small>OPTION DIRECTION</small>
-   <strong id="optionDirection" class="neutral">--</strong>
-  </div>
+  <div class="metric"><small>1 MIN TREND</small><strong id="trend1" class="neutral">--</strong></div>
+  <div class="metric"><small>5 MIN TREND</small><strong id="trend5" class="neutral">--</strong></div>
+  <div class="metric"><small>15 MIN TREND</small><strong id="trend15" class="neutral">--</strong></div>
+  <div class="metric"><small>OPTION DIRECTION</small><strong id="optionDirection" class="neutral">--</strong></div>
  </div>
 </div>
 
@@ -155,64 +109,104 @@ tr:nth-child(even){background:#0d192a}
  <div class="section-title">LIVE OPTION CHAIN • ATM 7 STRIKES</div>
  <div class="table-wrap">
   <table>
-   <thead>
-    <tr>
-     <th>CE OI</th>
-     <th>CE CHG OI</th>
-     <th>CE VOL</th>
-     <th>STRIKE</th>
-     <th>PE VOL</th>
-     <th>PE CHG OI</th>
-     <th>PE OI</th>
-    </tr>
-   </thead>
-   <tbody id="chainBody">
-    <tr><td colspan="7">Loading option chain...</td></tr>
-   </tbody>
+   <thead><tr>
+    <th>CE OI</th><th>CE CHG OI</th><th>CE VOL</th>
+    <th>STRIKE</th>
+    <th>PE VOL</th><th>PE CHG OI</th><th>PE OI</th>
+   </tr></thead>
+   <tbody id="chainBody"><tr><td colspan="7">Loading option chain...</td></tr></tbody>
   </table>
  </div>
  <div class="status" id="chainStatus">Waiting for option chain...</div>
 </div>
 
+<!-- AUTOMATIC ITM OTM -->
+<div class="card">
+ <div class="section-title">AUTOMATIC ITM / OTM OPTION SELECTOR</div>
+ <div class="grid">
+  <div class="metric"><small>SPOT PRICE</small><strong id="optionSpot">--</strong></div>
+  <div class="metric"><small>ATM STRIKE</small><strong id="atmStrike">--</strong></div>
+  <div class="metric"><small>SELECTED SIDE</small><strong id="selectedSide" class="neutral">WAIT</strong></div>
+  <div class="metric"><small>OPTION STATUS</small><strong id="optionStatus">--</strong></div>
+ </div>
+ <div style="height:12px"></div>
+ <div class="option-grid">
+  <div class="option-box">
+   <h3 class="ce">CALL OPTIONS – CE</h3>
+   <div class="table-wrap">
+    <table>
+     <thead><tr><th>TYPE</th><th>STRIKE</th><th>LTP</th><th>DELTA</th><th>OI</th><th>VOLUME</th></tr></thead>
+     <tbody id="ceOptions"><tr><td colspan="6">Waiting...</td></tr></tbody>
+    </table>
+   </div>
+  </div>
+  <div class="option-box">
+   <h3 class="pe">PUT OPTIONS – PE</h3>
+   <div class="table-wrap">
+    <table>
+     <thead><tr><th>TYPE</th><th>STRIKE</th><th>LTP</th><th>DELTA</th><th>OI</th><th>VOLUME</th></tr></thead>
+     <tbody id="peOptions"><tr><td colspan="6">Waiting...</td></tr></tbody>
+    </table>
+   </div>
+  </div>
+ </div>
+ <div class="status">ITM / OTM selection is calculated from spot and strike prices. Delta is shown only if supplied by the API.</div>
+</div>
+
+<div class="card">
+ <div class="section-title">NEXT 1 MINUTE – TREND ESTIMATE</div>
+ <div class="grid">
+  <div class="metric"><small>ESTIMATED DIRECTION</small><strong id="nextDirection" class="neutral">WAIT</strong></div>
+  <div class="metric"><small>1 MIN TREND</small><strong id="nextTrend">--</strong></div>
+  <div class="metric"><small>5 MIN CONFIRMATION</small><strong id="nextConfirm">--</strong></div>
+  <div class="metric"><small>MOMENTUM</small><strong id="nextMomentum">--</strong></div>
+ </div>
+ <div class="status" id="predictionReason">Waiting for technical data...</div>
+</div>
+
 <div class="card">
  <div class="section-title">TECHNICAL ANALYSIS</div>
  <div class="analysis-grid">
-  <div class="analysis-item">
-   <small>RSI</small><strong id="rsi">--</strong>
-  </div>
-  <div class="analysis-item">
-   <small>ADX</small><strong id="adx">--</strong>
-  </div>
-  <div class="analysis-item">
-   <small>ATR</small><strong id="atr">--</strong>
-  </div>
-  <div class="analysis-item">
-   <small>SUPPORT</small><strong id="support">--</strong>
-  </div>
-  <div class="analysis-item">
-   <small>RESISTANCE</small><strong id="resistance">--</strong>
-  </div>
-  <div class="analysis-item">
-   <small>MARKET STRUCTURE</small><strong id="structure">--</strong>
-  </div>
+  <div class="analysis-item"><small>RSI</small><strong id="rsi">--</strong></div>
+  <div class="analysis-item"><small>ADX</small><strong id="adx">--</strong></div>
+  <div class="analysis-item"><small>ATR</small><strong id="atr">--</strong></div>
+  <div class="analysis-item"><small>SUPPORT</small><strong id="support">--</strong></div>
+  <div class="analysis-item"><small>RESISTANCE</small><strong id="resistance">--</strong></div>
+  <div class="analysis-item"><small>MARKET STRUCTURE</small><strong id="structure">--</strong></div>
+  <div class="analysis-item"><small>EMA 9</small><strong id="ema9">--</strong></div>
+  <div class="analysis-item"><small>EMA 20</small><strong id="ema20">--</strong></div>
+  <div class="analysis-item"><small>EMA 50</small><strong id="ema50">--</strong></div>
  </div>
 </div>
 
 <div class="card">
  <div class="section-title">TRADE PLAN</div>
  <div class="grid">
-  <div class="metric">
-   <small>OPTION</small><strong id="tradeOption">--</strong>
-  </div>
-  <div class="metric">
-   <small>ENTRY</small><strong id="entry">--</strong>
-  </div>
-  <div class="metric">
-   <small>TARGET</small><strong id="target">--</strong>
-  </div>
-  <div class="metric">
-   <small>STOP LOSS</small><strong id="stopLoss">--</strong>
-  </div>
+  <div class="metric"><small>OPTION</small><strong id="tradeOption">--</strong></div>
+  <div class="metric"><small>ENTRY</small><strong id="entry">--</strong></div>
+  <div class="metric"><small>TARGET 1</small><strong id="target">--</strong></div>
+  <div class="metric"><small>STOP LOSS</small><strong id="stopLoss">--</strong></div>
+ </div>
+ <div class="status" id="tradeReason">Waiting for signal...</div>
+</div>
+
+<div class="card">
+ <div class="section-title">PREMIUM ESTIMATE & OPTION RISK</div>
+ <div class="grid">
+  <div class="metric"><small>SELECTED OPTION LTP</small><strong id="premiumLtp">--</strong></div>
+  <div class="metric"><small>DELTA</small><strong id="premiumDelta">--</strong></div>
+  <div class="metric"><small>ESTIMATED PREMIUM MOVE</small><strong id="premiumMove">--</strong></div>
+  <div class="metric"><small>ESTIMATE STATUS</small><strong id="premiumStatus">--</strong></div>
+ </div>
+ <div class="status">Premium estimate requires valid option LTP, Delta and an underlying expected move. It is not a guaranteed target.</div>
+</div>
+
+<div class="card">
+ <div class="section-title">DISCLAIMER</div>
+ <div class="status">
+  This dashboard is for educational and informational purposes only.
+  Signals and estimates are not guaranteed. Verify live prices, option liquidity,
+  risk and stop loss before making any trading decision.
  </div>
 </div>
 
@@ -220,43 +214,59 @@ tr:nth-child(even){background:#0d192a}
 let currentIndex="nifty";
 let currentExpiry="";
 let refreshTimer=null;
+let latestChain=null;
+let latestAnalysis=null;
+let latestQuote=0;
+let selectedOption=null;
 
 const $=id=>document.getElementById(id);
 
 function number(v){
+ if(v===null||v===undefined||v==="")return NaN;
  const n=Number(v);
- return Number.isFinite(n)?n:0;
+ return Number.isFinite(n)?n:NaN;
 }
 function fmt(v){
- return number(v).toLocaleString("en-IN",{maximumFractionDigits:2});
+ const n=number(v);
+ return Number.isFinite(n)?n.toLocaleString("en-IN",{maximumFractionDigits:2}):"--";
 }
 function setText(id,value){
- $(id).textContent=value??"--";
+ if($(id))$(id).textContent=value??"--";
 }
 function setColor(id,value){
  const el=$(id);
  if(!el)return;
  const s=String(value??"").toUpperCase();
  el.classList.remove("green","red","neutral");
- if(s.includes("BEARISH")||s.includes("SELL")||s.includes("PUT")){
+ if(s.includes("BEARISH")||s.includes("SELL")||s.includes("PUT")||s==="DOWN"){
   el.classList.add("red");
- }else if(s.includes("BULLISH")||s.includes("BUY")||s.includes("CALL")){
+ }else if(s.includes("BULLISH")||s.includes("BUY")||s.includes("CALL")||s==="UP"){
   el.classList.add("green");
  }else{
   el.classList.add("neutral");
  }
 }
 function getSide(row,type){
- const obj=type==="call"?(row.call||row.CE||row.ce||{}):(row.put||row.PE||row.pe||{});
+ const obj=type==="call"
+  ?(row.call||row.CE||row.ce||{})
+  :(row.put||row.PE||row.pe||{});
  const md=obj.market_data||obj.marketData||obj;
+ const greeks=obj.greeks||md.greeks||{};
  return {
+  raw:obj,
   oi:number(md.oi??md.open_interest??md.openInterest),
   change:number(md.oi_change??md.oiChange??md.change_oi??md.changeOi??md.change_in_oi),
-  volume:number(md.volume??md.traded_volume??md.tradedVolume)
+  volume:number(md.volume??md.traded_volume??md.tradedVolume),
+  ltp:number(md.ltp??md.last_price??md.lastPrice??md.close_price),
+  delta:number(greeks.delta??md.delta??obj.delta)
  };
 }
 function getRows(data){
- return data?.rows||data?.data?.rows||data?.data||[];
+ const rows=data?.rows||data?.data?.rows||data?.data;
+ return Array.isArray(rows)?rows:[];
+}
+function strikeOf(row){
+ return number(row.strike_price??row.strike??row.strikePrice);
 }
 function chartSymbol(){
  if(currentIndex==="banknifty")return "NSE:BANKNIFTY";
@@ -270,15 +280,9 @@ function loadChart(){
  script.src="https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js";
  script.async=true;
  script.innerHTML=JSON.stringify({
-  autosize:true,
-  symbol:symbol,
-  interval:"5",
-  timezone:"Asia/Kolkata",
-  theme:"dark",
-  style:"1",
-  locale:"en",
-  allow_symbol_change:true,
-  calendar:false,
+  autosize:true,symbol:symbol,interval:"5",
+  timezone:"Asia/Kolkata",theme:"dark",style:"1",
+  locale:"en",allow_symbol_change:true,calendar:false,
   support_host:"https://www.tradingview.com"
  });
  const wrap=document.createElement("div");
@@ -294,8 +298,9 @@ async function api(url){
 async function loadQuote(){
  try{
   const d=await api("/api/quote?index="+currentIndex);
-  const spot=d.spot??d.last_price??d.ltp??d.data?.spot;
-  setText("spot",fmt(spot));
+  latestQuote=number(d.spot??d.last_price??d.ltp??d.data?.spot);
+  setText("spot",fmt(latestQuote));
+  setText("optionSpot",fmt(latestQuote));
   $("connection").textContent="CONNECTED • "+new Date().toLocaleTimeString();
  }catch(e){
   $("connection").textContent="QUOTE ERROR: "+e.message;
@@ -311,13 +316,10 @@ async function loadExpiries(){
    const value=typeof item==="string"?item:(item.expiry||item.date);
    if(!value)return;
    const option=document.createElement("option");
-   option.value=value;
-   option.textContent=value;
+   option.value=value;option.textContent=value;
    select.appendChild(option);
   });
-  if(!list.length){
-   select.innerHTML='<option value="">Expiry unavailable</option>';
-  }
+  if(!list.length)select.innerHTML='<option value="">Expiry unavailable</option>';
   currentExpiry=select.value;
   await loadChain();
  }catch(e){
@@ -330,46 +332,40 @@ async function loadChain(){
   let url="/api/option-chain?index="+currentIndex;
   if(currentExpiry)url+="&expiry="+encodeURIComponent(currentExpiry);
   const d=await api(url);
+  latestChain=d;
   renderChain(d);
+  renderAutomaticOptions();
  }catch(e){
   $("chainStatus").textContent="OPTION CHAIN ERROR: "+e.message;
  }
 }
 function renderChain(data){
  let rows=getRows(data);
- if(!Array.isArray(rows)||!rows.length){
+ if(!rows.length){
   $("chainBody").innerHTML='<tr><td colspan="7">No option chain data</td></tr>';
   return;
  }
- rows=rows.slice().sort((a,b)=>number(a.strike_price??a.strike)-number(b.strike_price??b.strike));
- const spot=number(data.spot??data.underlying_spot_price??$("spot").textContent.replace(/,/g,""));
- let atmIndex=0;
- let minDiff=Infinity;
+ rows=rows.slice().sort((a,b)=>strikeOf(a)-strikeOf(b));
+ const spot=number(data.spot??data.underlying_spot_price??latestQuote);
+ let atmIndex=0,minDiff=Infinity;
  rows.forEach((r,i)=>{
-  const strike=number(r.strike_price??r.strike);
-  const diff=Math.abs(strike-spot);
+  const diff=Math.abs(strikeOf(r)-spot);
   if(diff<minDiff){minDiff=diff;atmIndex=i;}
  });
- // Exactly 7 strikes around ATM where available
  let start=Math.max(0,Math.min(rows.length-7,atmIndex-3));
  const nearby=rows.slice(start,start+7);
-
  let totalCE={oi:0,change:0,volume:0};
  let totalPE={oi:0,change:0,volume:0};
  let html="";
-
  nearby.forEach(r=>{
-  const strike=number(r.strike_price??r.strike);
-  const ce=getSide(r,"call");
-  const pe=getSide(r,"put");
-
-  totalCE.oi+=ce.oi;
-  totalCE.change+=ce.change;
-  totalCE.volume+=ce.volume;
-  totalPE.oi+=pe.oi;
-  totalPE.change+=pe.change;
-  totalPE.volume+=pe.volume;
-
+  const strike=strikeOf(r);
+  const ce=getSide(r,"call"),pe=getSide(r,"put");
+  totalCE.oi+=Number.isFinite(ce.oi)?ce.oi:0;
+  totalCE.change+=Number.isFinite(ce.change)?ce.change:0;
+  totalCE.volume+=Number.isFinite(ce.volume)?ce.volume:0;
+  totalPE.oi+=Number.isFinite(pe.oi)?pe.oi:0;
+  totalPE.change+=Number.isFinite(pe.change)?pe.change:0;
+  totalPE.volume+=Number.isFinite(pe.volume)?pe.volume:0;
   html+=`<tr>
    <td class="ce">${fmt(ce.oi)}</td>
    <td class="ce">${fmt(ce.change)}</td>
@@ -381,20 +377,107 @@ function renderChain(data){
   </tr>`;
  });
  html+=`<tr class="total-row">
-  <td>${fmt(totalCE.oi)}</td>
-  <td>${fmt(totalCE.change)}</td>
-  <td>${fmt(totalCE.volume)}</td>
-  <td>TOTAL</td>
-  <td>${fmt(totalPE.volume)}</td>
-  <td>${fmt(totalPE.change)}</td>
+  <td>${fmt(totalCE.oi)}</td><td>${fmt(totalCE.change)}</td>
+  <td>${fmt(totalCE.volume)}</td><td>TOTAL</td>
+  <td>${fmt(totalPE.volume)}</td><td>${fmt(totalPE.change)}</td>
   <td>${fmt(totalPE.oi)}</td>
  </tr>`;
  $("chainBody").innerHTML=html;
- $("chainStatus").textContent="Showing "+nearby.length+" strikes around ATM • TOTAL calculated from displayed strikes only";
+ $("chainStatus").textContent="Showing "+nearby.length+" strikes around ATM • TOTAL from displayed strikes only";
+}
+
+// AUTOMATIC ITM / OTM SELECTION
+function renderAutomaticOptions(){
+ if(!latestChain)return;
+ const rows=getRows(latestChain).slice().sort((a,b)=>strikeOf(a)-strikeOf(b));
+ const spot=number(latestChain.spot??latestChain.underlying_spot_price??latestQuote);
+ if(!rows.length||!Number.isFinite(spot)){
+  $("ceOptions").innerHTML='<tr><td colspan="6">Option data unavailable</td></tr>';
+  $("peOptions").innerHTML='<tr><td colspan="6">Option data unavailable</td></tr>';
+  return;
+ }
+
+ const atm=rows.reduce((best,r)=>Math.abs(strikeOf(r)-spot)<Math.abs(strikeOf(best)-spot)?r:best,rows[0]);
+ const atmStrike=strikeOf(atm);
+ setText("atmStrike",fmt(atmStrike));
+ setText("optionSpot",fmt(spot));
+
+ // CE ITM = strike below spot; CE OTM = strike above spot
+ const ceITM=rows.filter(r=>strikeOf(r)<spot).sort((a,b)=>strikeOf(b)-strikeOf(a)).slice(0,3);
+ const ceOTM=rows.filter(r=>strikeOf(r)>spot).sort((a,b)=>strikeOf(a)-strikeOf(b)).slice(0,3);
+
+ // PE ITM = strike above spot; PE OTM = strike below spot
+ const peITM=rows.filter(r=>strikeOf(r)>spot).sort((a,b)=>strikeOf(a)-strikeOf(b)).slice(0,3);
+ const peOTM=rows.filter(r=>strikeOf(r)<spot).sort((a,b)=>strikeOf(b)-strikeOf(a)).slice(0,3);
+
+ function optionRows(items,type){
+  if(!items.length)return '<tr><td colspan="6">No matching strikes</td></tr>';
+  return items.map(r=>{
+   const s=getSide(r,type);
+   const label=(type==="call")
+    ?(strikeOf(r)<spot?"ITM":"OTM")
+    :(strikeOf(r)>spot?"ITM":"OTM");
+   return `<tr>
+    <td>${label}</td>
+    <td>${fmt(strikeOf(r))}</td>
+    <td>${fmt(s.ltp)}</td>
+    <td>${fmt(s.delta)}</td>
+    <td>${fmt(s.oi)}</td>
+    <td>${fmt(s.volume)}</td>
+   </tr>`;
+  }).join("");
+ }
+ $("ceOptions").innerHTML=optionRows([...ceITM,...ceOTM],"call");
+ $("peOptions").innerHTML=optionRows([...peITM,...peOTM],"put");
+
+ const signal=String(latestAnalysis?.signal||"WAIT").toUpperCase();
+ const bias=String(latestAnalysis?.bias||latestAnalysis?.marketBias||latestAnalysis?.market_bias||"").toUpperCase();
+ let side="WAIT";
+ if(signal.includes("BUY CE")||signal.includes("CALL")||bias.includes("BULLISH"))side="CE";
+ else if(signal.includes("BUY PE")||signal.includes("PUT")||bias.includes("BEARISH"))side="PE";
+
+ setText("selectedSide",side);
+ setColor("selectedSide",side==="CE"?"BULLISH":side==="PE"?"BEARISH":"WAIT");
+ setText("optionStatus",side==="WAIT"?"NO CONFIRMED SIDE":"AUTO SELECTED");
+
+ // Choose closest ITM contract for the confirmed direction.
+ selectedOption=null;
+ if(side==="CE"&&ceITM.length){
+  const r=ceITM[0];
+  selectedOption={type:"CE",row:r,side:getSide(r,"call")};
+ }else if(side==="PE"&&peITM.length){
+  const r=peITM[0];
+  selectedOption={type:"PE",row:r,side:getSide(r,"put")};
+ }
+ renderPremiumEstimate();
+}
+function renderPremiumEstimate(){
+ if(!selectedOption){
+  setText("premiumLtp","--");
+  setText("premiumDelta","--");
+  setText("premiumMove","--");
+  setText("premiumStatus","WAIT");
+  return;
+ }
+ const s=selectedOption.side;
+ setText("premiumLtp",fmt(s.ltp));
+ setText("premiumDelta",fmt(s.delta));
+ const tech=latestAnalysis?.technical||{};
+ const t1=tech["1m"]||{};
+ const atr=number(t1.atr??latestAnalysis?.atr);
+ if(Number.isFinite(s.delta)&&Number.isFinite(atr)&&Number.isFinite(s.ltp)){
+  const estimated=Math.abs(s.delta)*atr;
+  setText("premiumMove","±"+fmt(estimated));
+  setText("premiumStatus","ESTIMATE");
+ }else{
+  setText("premiumMove","--");
+  setText("premiumStatus","DATA MISSING");
+ }
 }
 async function loadAnalysis(){
  try{
   const a=await api("/api/analysis?index="+currentIndex);
+  latestAnalysis=a;
   const tech=a.technical||{};
   const t1=tech["1m"]||{};
   const t5=tech["5m"]||{};
@@ -409,13 +492,16 @@ async function loadAnalysis(){
   setText("trend15",t15.trend||"--");setColor("trend15",t15.trend);
 
   const direction=a.optionDirection||a.option_direction||a.option||"--";
-  setText("optionDirection",typeof direction==="object"?(direction.type||direction.name||"--"):direction);
-  setColor("optionDirection",typeof direction==="object"?(direction.type||direction.name):direction);
+  const directionText=typeof direction==="object"?(direction.type||direction.name||"--"):direction;
+  setText("optionDirection",directionText);setColor("optionDirection",directionText);
 
   setText("pcr",fmt(a.pcr??a.optionChain?.pcr??a.option_chain?.pcr));
   setText("rsi",fmt(t1.rsi??a.rsi));
   setText("adx",fmt(t1.adx??a.adx));
   setText("atr",fmt(t1.atr??a.atr));
+  setText("ema9",fmt(t1.ema9??t1.ema_9));
+  setText("ema20",fmt(t1.ema20??t1.ema_20));
+  setText("ema50",fmt(t1.ema50??t1.ema_50));
 
   const structure=a.structure||a.marketStructure||{};
   setText("support",fmt(structure.support??a.support));
@@ -425,8 +511,28 @@ async function loadAnalysis(){
   const plan=a.premiumPlan||a.premium_plan||{};
   setText("tradeOption",plan.option||a.option?.name||a.option||"--");
   setText("entry",fmt(plan.entry));
-  setText("target",fmt(plan.target));
+  setText("target",fmt(plan.target??plan.target1));
   setText("stopLoss",fmt(plan.stopLoss??plan.stop_loss));
+  setText("tradeReason",a.reason||plan.reason||"Signal based on server analysis.");
+
+  // Next minute direction uses the existing technical trend data.
+  const tr1=String(t1.trend||"").toUpperCase();
+  const tr5=String(t5.trend||"").toUpperCase();
+  let prediction="WAIT",reason="Trend confirmation not aligned.";
+  if(tr1.includes("BULLISH")&&tr5.includes("BULLISH")){
+   prediction="UP";reason="1m and 5m trends are both bullish.";
+  }else if(tr1.includes("BEARISH")&&tr5.includes("BEARISH")){
+   prediction="DOWN";reason="1m and 5m trends are both bearish.";
+  }else{
+   prediction="WAIT";reason="1m and 5m trends are not aligned.";
+  }
+  setText("nextDirection",prediction);setColor("nextDirection",prediction);
+  setText("nextTrend",tr1||"--");
+  setText("nextConfirm",tr5||"--");
+  setText("nextMomentum",fmt(t1.rsi??a.rsi));
+  $("predictionReason").textContent=reason+" This is a trend estimate, not a guaranteed prediction.";
+
+  renderAutomaticOptions();
  }catch(e){
   $("connection").textContent="ANALYSIS ERROR: "+e.message;
  }
@@ -436,6 +542,7 @@ async function refreshAll(){
 }
 async function changeIndex(){
  currentIndex=$("indexSelect").value;
+ latestChain=null;latestAnalysis=null;selectedOption=null;
  loadChart();
  await loadQuote();
  await loadAnalysis();
