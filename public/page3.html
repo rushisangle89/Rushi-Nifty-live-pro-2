@@ -332,7 +332,7 @@ try{
 const market = $("market").value;
 
 const response = await fetch(
-"/api/prediction?index="+encodeURIComponent(market),
+"https://rushi-ai-market-engine-pro.onrender.com/api/ai/analyze?index="+encodeURIComponent(market),
 {
 cache:"no-store",
 headers:{"Accept":"application/json"}
