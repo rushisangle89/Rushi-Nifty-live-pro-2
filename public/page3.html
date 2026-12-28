@@ -1,52 +1,469 @@
-RUSHI AI TRADING INTELLIGENCE PRO
-DATA-BASED PREDICTION • 1M EARLY ENTRY • 5M CONFIRMATION
-CONNECTING
-PAGE 1
-PAGE 2
-PAGE 3
-SELECT MARKETNIFTY 50BANKNIFTYSENSEX
-REFRESH5 Seconds10 Seconds15 Seconds30 Seconds
-REFRESH LIVE INTELLIGENCE
-Waiting for market data...
-INDEX SPOT
---
---
-AI PREDICTION
-WAIT
-Score unavailable
-1-MIN ENTRY
-WAIT
-Waiting for data
-5-MIN CONFIRMATION
-PENDING
-Engine waiting
-AI Intelligence
-Options Data
-MTF Analysis
-Risk & Trailing
-Diagnostics
-DATA-BASED NEXT MOVE PREDICTION
-UPWARD SCORE
---
-DOWNWARD SCORE
---
-MARKET BIAS
---
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#080d18">
+<title>RUSHI AI TRADING INTELLIGENCE PRO</title>
 
-Prediction will be generated from returned price, technical and option-chain data. Score is not a probability of profit.
-LIVE TRADE SETUP
-OPTION SIDE
---
-ATM STRIKE
---
-INDEX ENTRY ZONE
---
-INDEX STOP LOSS
---
-TARGET 1
---
-TARGET 2
---
+<style>
+:root{
+--bg:#080d18;--panel:#101a2b;--line:#26354d;
+--txt:#edf3ff;--muted:#91a2bb;
+--green:#24d69a;--red:#ff647c;--yellow:#ffd166;
+}
+*{box-sizing:border-box}
+body{
+margin:0;padding:12px;background:var(--bg);
+color:var(--txt);
+font:14px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif
+}
+.wrap{max-width:1050px;margin:auto}
+.top{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}
+.brand{font-size:19px;font-weight:900}
+.sub{font-size:11px;color:var(--muted);margin-top:5px}
+.status{padding:7px 12px;border:1px solid var(--line);border-radius:20px;color:var(--yellow)}
+nav,.controls,.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:15px 0}
+nav a,.tab{
+color:#dce8ff;text-decoration:none;background:var(--panel);
+border:1px solid var(--line);padding:10px 13px;border-radius:9px;
+font-weight:700
+}
+nav a.active,.tab.active{background:#19345b}
+select,button{
+background:#152238;color:white;border:1px solid #344762;
+border-radius:8px;padding:10px;font-size:13px
+}
+button{background:#174b82;font-weight:800;cursor:pointer}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:12px 0}
+.card{
+background:linear-gradient(145deg,#101a2b,#0c1422);
+border:1px solid var(--line);border-radius:12px;padding:13px;min-width:0
+}
+.label{font-size:10px;color:var(--muted);letter-spacing:1px;font-weight:800}
+.value{font-size:21px;font-weight:900;margin-top:7px;overflow-wrap:anywhere}
+.small{font-size:12px;color:var(--muted);margin-top:5px}
+.section{margin-top:15px}
+.section h2{font-size:13px;color:#b9d5ff;letter-spacing:.8px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.three{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.row{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid #1d2a3e}
+.row span:first-child{color:var(--muted)}
+.good{color:var(--green)}.bad{color:var(--red)}.warn{color:var(--yellow)}
+.note{background:#0c1728;border:1px solid var(--line);border-radius:10px;padding:11px;color:var(--muted);font-size:12px;margin-top:10px}
+.error{color:var(--red)}
+.panel{display:none}.panel.active{display:block}
+.footer{text-align:center;color:#71839d;font-size:11px;margin:20px 0}
+@media(max-width:650px){
+.grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.two,.three{grid-template-columns:1fr}
+.brand{font-size:17px}
+}
+</style>
+</head>
+
+<body>
+<div class="wrap">
+
+<header class="top">
+<div>
+<div class="brand">RUSHI AI TRADING INTELLIGENCE PRO</div>
+<div class="sub">DATA-BASED PREDICTION • 1M EARLY ENTRY • 5M CONFIRMATION</div>
+</div>
+<div class="status" id="connection">CONNECTING</div>
+</header>
+
+<nav>
+<a href="/">PAGE 1</a>
+<a href="/page2.html">PAGE 2</a>
+<a class="active" href="/page3.html">PAGE 3</a>
+</nav>
+
+<div class="controls">
+<select id="market">
+<option value="nifty">NIFTY 50</option>
+<option value="banknifty">BANKNIFTY</option>
+<option value="sensex">SENSEX</option>
+</select>
+
+<select id="interval">
+<option value="5000">5 Seconds</option>
+<option value="10000" selected>10 Seconds</option>
+<option value="15000">15 Seconds</option>
+<option value="30000">30 Seconds</option>
+</select>
+
+<button id="refresh">REFRESH LIVE INTELLIGENCE</button>
+</div>
+
+<div id="message" class="note">Waiting for market data...</div>
+
+<div class="grid">
+<div class="card">
+<div class="label">INDEX SPOT</div>
+<div class="value" id="spot">--</div>
+<div class="small" id="indexName">--</div>
+</div>
+
+<div class="card">
+<div class="label">AI PREDICTION</div>
+<div class="value" id="prediction">WAIT</div>
+<div class="small" id="score">Score unavailable</div>
+</div>
+
+<div class="card">
+<div class="label">1-MIN ENTRY</div>
+<div class="value" id="entrySignal">WAIT</div>
+<div class="small" id="entryReason">Waiting for data</div>
+</div>
+
+<div class="card">
+<div class="label">5-MIN CONFIRMATION</div>
+<div class="value" id="confirm">PENDING</div>
+<div class="small">Engine confirmation</div>
+</div>
+</div>
+
+<div class="tabs">
+<button class="tab active" data-tab="intelligence">AI Intelligence</button>
+<button class="tab" data-tab="options">Options Data</button>
+<button class="tab" data-tab="mtf">MTF Analysis</button>
+<button class="tab" data-tab="risk">Risk &amp; Trailing</button>
+<button class="tab" data-tab="diagnostics">Diagnostics</button>
+</div>
+
+<section class="panel active" id="intelligence">
+
+<div class="section">
+<h2>DATA-BASED NEXT MOVE PREDICTION</h2>
+
+<div class="three">
+<div class="card">
+<div class="label">UPWARD SCORE</div>
+<div class="value" id="upScore">--</div>
+</div>
+
+<div class="card">
+<div class="label">DOWNWARD SCORE</div>
+<div class="value" id="downScore">--</div>
+</div>
+
+<div class="card">
+<div class="label">MARKET BIAS</div>
+<div class="value" id="bias">--</div>
+</div>
+</div>
+
+<div class="note">
+Prediction will be generated from returned price, technical and option-chain data.
+Score is not a probability of profit.
+</div>
+</div>
+
+<div class="section">
+<h2>LIVE TRADE SETUP</h2>
+
+<div class="grid">
+<div class="card">
+<div class="label">OPTION SIDE</div>
+<div class="value" id="optionSide">--</div>
+</div>
+
+<div class="card">
+<div class="label">ATM STRIKE</div>
+<div class="value" id="strike">--</div>
+</div>
+
+<div class="card">
+<div class="label">INDEX ENTRY ZONE</div>
+<div class="value" id="entry">--</div>
+</div>
+
+<div class="card">
+<div class="label">INDEX STOP LOSS</div>
+<div class="value" id="sl">--</div>
+</div>
+
+<div class="card">
+<div class="label">TARGET 1</div>
+<div class="value" id="target1">--</div>
+</div>
+
+<div class="card">
+<div class="label">TARGET 2</div>
+<div class="value" id="target2">--</div>
+</div>
+</div>
+
+<div class="card">
+<div class="label">WHY IS AI PREDICTING THIS?</div>
+<div id="reason" class="small">Waiting for analysis...</div>
+</div>
+
+<div class="note">
 No valid setup yet. No order is placed by this dashboard.
-WHY IS AI PREDICTING THIS?
-Waiting for analysis...
+Entry, SL and targets are index points, not option premiums.
+</div>
+</div>
+</section>
+
+<section class="panel" id="options">
+<div class="section">
+<h2>ATM OPTION SNAPSHOT</h2>
+<div class="two">
+<div class="card">
+<div class="label">CALL (CE) PREMIUM</div>
+<div class="value" id="ce">--</div>
+</div>
+<div class="card">
+<div class="label">PUT (PE) PREMIUM</div>
+<div class="value" id="pe">--</div>
+</div>
+</div>
+</div>
+<div class="note">
+Option-chain values appear only when the prediction API returns them.
+</div>
+</section>
+
+<section class="panel" id="mtf">
+<div class="section">
+<h2>MULTI-TIMEFRAME TREND</h2>
+<div class="three">
+<div class="card">
+<div class="label">1 MINUTE</div>
+<div class="value" id="t1">--</div>
+</div>
+<div class="card">
+<div class="label">5 MINUTE</div>
+<div class="value" id="t5">--</div>
+</div>
+<div class="card">
+<div class="label">15 MINUTE</div>
+<div class="value" id="t15">--</div>
+</div>
+</div>
+</div>
+
+<div class="two">
+<div class="card">
+<div class="row"><span>RSI</span><b id="rsi">--</b></div>
+<div class="row"><span>ATR</span><b id="atr">--</b></div>
+<div class="row"><span>ADX</span><b id="adx">--</b></div>
+</div>
+<div class="card">
+<div class="label">MARKET STRUCTURE</div>
+<div id="structure" class="small">--</div>
+</div>
+</div>
+</section>
+
+<section class="panel" id="risk">
+<div class="section">
+<h2>RISK &amp; TRAILING ALERTS</h2>
+<div class="two">
+<div class="card">
+<div class="row"><span>TRAILING MODE</span><b id="trailMode">--</b></div>
+<div class="row"><span>INITIAL SL</span><b id="initialSL">--</b></div>
+<div class="row"><span>ACTIVE SL</span><b id="activeSL">--</b></div>
+</div>
+<div class="card">
+<div class="label">EXIT STATUS</div>
+<div class="value" id="exitStatus">--</div>
+</div>
+</div>
+<div class="note">
+Alert calculation only. No broker order is placed or modified.
+</div>
+</div>
+</section>
+
+<section class="panel" id="diagnostics">
+<div class="section">
+<h2>DATA &amp; ENGINE DIAGNOSTICS</h2>
+<div class="card">
+<div class="row"><span>API STATUS</span><b id="apiStatus">WAITING</b></div>
+<div class="row"><span>1M CANDLES</span><b id="candleCount">--</b></div>
+<div class="row"><span>5M CANDLES</span><b id="c5Count">--</b></div>
+<div class="row"><span>15M CANDLES</span><b id="c15Count">--</b></div>
+<div class="row"><span>10-SECOND FEED</span><b id="tenSec">--</b></div>
+<div class="row"><span>MODEL TYPE</span><b id="modelType">--</b></div>
+<div class="row"><span>LAST UPDATE</span><b id="updated">--</b></div>
+</div>
+</div>
+</section>
+
+<div class="footer">
+RUSHI AI TRADING INTELLIGENCE PRO • ANALYTICS ONLY
+</div>
+
+</div>
+
+<script>
+(() => {
+
+const $ = id => document.getElementById(id);
+let timer = null;
+let busy = false;
+
+const fmt = v => {
+if(v === null || v === undefined || v === "") return "--";
+if(!Number.isFinite(Number(v))) return "--";
+return Number(v).toLocaleString("en-IN",{maximumFractionDigits:2});
+};
+
+const put = (id,v) => {
+$(id).textContent = v === null || v === undefined || v === "" ? "--" : String(v);
+};
+
+const nested = (o,path) =>
+path.split(".").reduce((a,k)=>a==null?undefined:a[k],o);
+
+async function load(){
+
+if(busy) return;
+busy = true;
+
+$("connection").textContent = "CONNECTING";
+$("message").textContent = "Fetching live market data...";
+
+try{
+
+const market = $("market").value;
+
+const response = await fetch(
+"/api/prediction?index="+encodeURIComponent(market),
+{
+cache:"no-store",
+headers:{"Accept":"application/json"}
+}
+);
+
+const raw = await response.text();
+let d;
+
+try{
+d = JSON.parse(raw);
+}catch(e){
+throw new Error(
+"API JSON response not received. Check server.js prediction route."
+);
+}
+
+if(!response.ok || d.status === "error"){
+throw new Error(d.message || "API request failed");
+}
+
+if(d.status !== "success"){
+throw new Error("Unexpected API response");
+}
+
+const p = d.prediction || {};
+const en = d.entry || {};
+const tp = d.tradePlan || {};
+const tr = d.trailing || {};
+const dq = d.dataQuality || {};
+const an = p.analysis || d.analysis || {};
+
+put("spot",fmt(d.spot));
+put("indexName",d.index || market.toUpperCase());
+
+put("prediction",p.direction || p.bias || "WAIT");
+put("score",p.score == null ? "Score unavailable" : "Score "+fmt(p.score));
+
+put("entrySignal",en.signal || "WAIT");
+put("entryReason",en.reason || "");
+
+put("confirm",en.fiveMinuteConfirmed ? "CONFIRMED" : "PENDING");
+
+put("upScore",fmt(p.upScore ?? p.bullishScore));
+put("downScore",fmt(p.downScore ?? p.bearishScore));
+put("bias",p.direction || p.bias || "--");
+
+put("optionSide",tp.optionSide);
+put("strike",fmt(tp.strike));
+put("entry",fmt(tp.entry));
+put("sl",fmt(tp.stopLoss));
+put("target1",fmt(tp.target1));
+put("target2",fmt(tp.target2));
+
+put(
+"reason",
+p.reason || p.explanation || en.reason || "No explanation returned by API."
+);
+
+put("ce",fmt(tp.cePremium));
+put("pe",fmt(tp.pePremium));
+
+const tf = an.timeframes || p.timeframes || d.timeframes || {};
+
+put("t1",nested(tf,"1m.trend") || "--");
+put("t5",nested(tf,"5m.trend") || "--");
+put("t15",nested(tf,"15m.trend") || "--");
+
+const ind = an.indicators || d.indicators || {};
+
+put("rsi",fmt(ind.rsi));
+put("atr",fmt(ind.atr));
+put("adx",fmt(ind.adx));
+
+const ms = an.marketStructure || d.marketStructure || {};
+put("structure",typeof ms === "object" ? JSON.stringify(ms) : ms);
+
+put("trailMode",tr.mode);
+put("initialSL",fmt(tr.initialSL));
+put("activeSL",fmt(tr.activeSL));
+put("exitStatus",tr.exitStatus);
+
+put("apiStatus","SUCCESS");
+put("candleCount",dq.candleCount);
+put("c5Count",dq.fiveMinuteCandleCount);
+put("c15Count",dq.fifteenMinuteCandleCount);
+put("tenSec",dq.tenSecondFeed);
+put("modelType",dq.modelType);
+put("updated",new Date().toLocaleTimeString());
+
+$("connection").textContent = "CONNECTED";
+$("connection").style.color = "var(--green)";
+$("message").textContent = "Live prediction data received successfully.";
+
+}catch(err){
+
+$("connection").textContent = "API ERROR";
+$("connection").style.color = "var(--red)";
+$("apiStatus").textContent = "ERROR";
+$("message").textContent = err.message;
+$("message").classList.add("error");
+
+}finally{
+busy = false;
+}
+
+}
+
+$("refresh").addEventListener("click",load);
+$("market").addEventListener("change",load);
+
+$("interval").addEventListener("change",()=>{
+if(timer) clearInterval(timer);
+timer = setInterval(load,Number($("interval").value));
+});
+
+document.querySelectorAll(".tab").forEach(btn=>{
+btn.addEventListener("click",()=>{
+document.querySelectorAll(".tab").forEach(x=>{
+x.classList.toggle("active",x===btn);
+});
+document.querySelectorAll(".panel").forEach(x=>{
+x.classList.toggle("active",x.id===btn.dataset.tab);
+});
+});
+});
+
+timer = setInterval(load,Number($("interval").value));
+load();
+
+})();
+</script>
+</body>
+</html>
