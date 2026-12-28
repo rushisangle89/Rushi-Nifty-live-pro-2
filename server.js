@@ -478,73 +478,90 @@ async function getOptionChain(indexId, expiry) {
 
 // ---------- CANDLES & TECHNICAL ANALYSIS ----------
 
+
 async function getCandles(indexId) {
-  return cached("candles:" + indexId, 30000, async () => {
+  return cached("candles:" + indexId, 15000, async () => {
     const index = getIndex(indexId);
+    const encodedKey = encodeURIComponent(index.key);
 
-    const toDate = indiaDate(0);
-    const fromDate = indiaDate(-28);
-
-    const path =
+    const historicalPath =
       "/historical-candle/" +
-      encodeURIComponent(index.key) +
+      encodedKey +
       "/minutes/1/" +
-      toDate + "/" + fromDate;
+      indiaDate(0) + "/" +
+      indiaDate(-28);
 
-    const data = await upstoxV3Get(path);
+    const intradayPath =
+      "/historical-candle/intraday/" +
+      encodedKey +
+      "/minutes/1";
 
-    return (data.data?.candles || []).map(c => ({
-      time: c[0],
-      open: num(c[1]),
-      high: num(c[2]),
-      low: num(c[3]),
-      close: num(c[4]),
-      volume: num(c[5]) || 0,
-      oi: num(c[6])
-    })).reverse();
+    const [historicalResult, intradayResult] =
+      await Promise.allSettled([
+        upstoxV3Get(historicalPath),
+        upstoxV3Get(intradayPath)
+      ]);
+
+    const historical =
+      historicalResult.status === "fulfilled"
+        ? historicalResult.value.data?.candles || []
+        : [];
+
+    const intraday =
+      intradayResult.status === "fulfilled"
+        ? intradayResult.value.data?.candles || []
+        : [];
+
+    if (!historical.length && !intraday.length) {
+      const errors = [
+        historicalResult.status === "rejected"
+          ? historicalResult.reason.message : null,
+        intradayResult.status === "rejected"
+          ? intradayResult.reason.message : null
+      ].filter(Boolean);
+
+      throw new Error(
+        "Upstox candle data unavailable: " + errors.join(" | ")
+      );
+    }
+
+    const candleMap = new Map();
+
+    for (const c of historical) {
+      candleMap.set(c[0], c);
+    }
+
+    // Intraday data takes priority over historical data.
+    for (const c of intraday) {
+      candleMap.set(c[0], c);
+    }
+
+    const candles = [...candleMap.values()]
+      .map(c => ({
+        time: c[0],
+        open: num(c[1]),
+        high: num(c[2]),
+        low: num(c[3]),
+        close: num(c[4]),
+        volume: num(c[5]) || 0,
+        oi: num(c[6])
+      }))
+      .filter(c =>
+        c.time &&
+        c.open !== null &&
+        c.high !== null &&
+        c.low !== null &&
+        c.close !== null
+      )
+      .sort((a, b) =>
+        new Date(a.time).getTime() -
+        new Date(b.time).getTime()
+      );
+
+    return candles;
   });
 }
 
-function aggregateCandles(candles, minutes) {
-  const groups = new Map();
-
-  for (const c of candles) {
-    const time = new Date(c.time).getTime();
-
-    if (!Number.isFinite(time)) continue;
-
-    const bucket = Math.floor(time / (minutes * 60000));
-
-    if (!groups.has(bucket)) {
-      groups.set(bucket, {
-        time: c.time,
-        open: c.open,
-        high: c.high,
-        low: c.low,
-        close: c.close,
-        volume: c.volume || 0
-      });
-    } else {
-      const g = groups.get(bucket);
-
-      g.high = Math.max(g.high, c.high);
-      g.low = Math.min(g.low, c.low);
-      g.close = c.close;
-      g.volume += c.volume || 0;
-    }
-  }
-
-  return [...groups.values()];
-}
-
-function ema(values, period) {
-  if (values.length < period) return null;
-
-  const multiplier = 2 / (period + 1);
-
-  let result = values
-    .slice(0, period)
-    .reduce((a, b) => a + b, 0) / period;
 
   for (let i = period; i < values.length; i++) {
     result = (values[i] - result) * multiplier + result;
