@@ -1,0 +1,310 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RUSHI TRADE ANALYTICS PRO</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:12px;background:#080d18;color:#e8edf7;font-family:Arial,sans-serif}
+header{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+h2{font-size:19px;margin:8px 0}
+h3{font-size:15px;margin:0 0 12px}
+small,.muted{color:#91a0b8}
+button,select,input{background:#17243a;color:#fff;border:1px solid #30415e;border-radius:7px;padding:10px;font-size:13px}
+button{cursor:pointer;background:#1769d2;border:0}
+button.danger{background:#a93242}
+button.secondary{background:#33435c}
+input,select{width:100%;margin:5px 0 10px}
+.card{background:#111c2e;border:1px solid #253550;border-radius:12px;padding:14px;margin:12px 0}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.metric{background:#17243a;border-radius:9px;padding:12px}
+.metric b{display:block;font-size:21px;margin-top:7px}
+.green{color:#39d99b}.red{color:#ff6679}.yellow{color:#ffc65a}
+table{width:100%;border-collapse:collapse;font-size:12px;min-width:500px}
+th,td{padding:10px 7px;border-bottom:1px solid #293850;text-align:left}
+.tablewrap{overflow-x:auto}
+.tabs{display:flex;gap:7px;overflow-x:auto;margin:14px 0}
+.tabs button{white-space:nowrap}
+.panel{display:none}.panel.active{display:block}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.status{font-size:12px;padding:5px 8px;background:#293850;border-radius:20px}
+</style>
+</head>
+<body>
+
+<header>
+ <div>
+  <h2>RUSHI TRADE ANALYTICS PRO</h2>
+  <small>LIVE ANALYTICS • PAPER TRADING • RISK ENGINE</small>
+ </div>
+ <span class="status" id="connection">CONNECTING</span>
+</header>
+
+<div class="card">
+ <h3>MARKET OVERVIEW</h3>
+ <div class="grid">
+  <div class="metric"><small>NIFTY</small><b id="nifty">--</b><small id="niftySignal">WAIT</small></div>
+  <div class="metric"><small>BANKNIFTY</small><b id="banknifty">--</b><small id="bankniftySignal">WAIT</small></div>
+  <div class="metric"><small>SENSEX</small><b id="sensex">--</b><small id="sensexSignal">WAIT</small></div>
+  <div class="metric"><small>ENGINE</small><b id="engine">--</b><small>Analytics Server</small></div>
+ </div>
+ <button onclick="loadMarkets()" style="width:100%;margin-top:12px">REFRESH MARKET</button>
+</div>
+
+<div class="grid">
+ <div class="metric"><small>TOTAL PAPER TRADES</small><b id="totalTrades">0</b></div>
+ <div class="metric"><small>WIN RATE</small><b id="winRate">0%</b></div>
+ <div class="metric"><small>NET P&L</small><b id="netPnl">₹0</b></div>
+ <div class="metric"><small>PROFIT FACTOR</small><b id="profitFactor">--</b></div>
+</div>
+
+<div class="tabs">
+ <button onclick="showTab('signals')">Signals</button>
+ <button onclick="showTab('paper')">Paper Trading</button>
+ <button onclick="showTab('history')">History</button>
+ <button onclick="showTab('risk')">Risk Manager</button>
+ <button onclick="showTab('reports')">P&L Reports</button>
+</div>
+
+<section id="signals" class="panel active">
+ <div class="card">
+  <h3>AI SIGNAL MONITOR</h3>
+  <div class="tablewrap">
+   <table>
+    <thead><tr><th>INDEX</th><th>SPOT</th><th>SIGNAL</th><th>SCORE</th></tr></thead>
+    <tbody id="signalTable"><tr><td colspan="4">Loading...</td></tr></tbody>
+   </table>
+  </div>
+  <small>Score is model strength, not probability of profit.</small>
+ </div>
+</section>
+
+<section id="paper" class="panel">
+ <div class="card">
+  <h3>NEW PAPER TRADE</h3>
+  <label>Index</label>
+  <select id="tradeIndex">
+   <option value="nifty">NIFTY</option>
+   <option value="banknifty">BANKNIFTY</option>
+   <option value="sensex">SENSEX</option>
+  </select>
+  <label>Trade Type</label>
+  <select id="tradeSide">
+   <option value="CE">BUY CE</option>
+   <option value="PE">BUY PE</option>
+  </select>
+  <label>Instrument / Strike</label>
+  <input id="instrument" placeholder="Example: NIFTY 25400 CE">
+  <div class="row">
+   <div><label>Entry Premium</label><input id="entry" type="number" step="0.05" placeholder="Entry"></div>
+   <div><label>Quantity</label><input id="qty" type="number" min="1" value="1"></div>
+  </div>
+  <div class="row">
+   <div><label>Stop Loss</label><input id="sl" type="number" step="0.05"></div>
+   <div><label>Target</label><input id="target" type="number" step="0.05"></div>
+  </div>
+  <button onclick="addTrade()" style="width:100%">SAVE PAPER TRADE</button>
+  <small>Manual paper-trade entry. This does not place a real order.</small>
+ </div>
+
+ <div class="card">
+  <h3>CLOSE PAPER TRADE</h3>
+  <label>Open Trade</label>
+  <select id="closeId"></select>
+  <label>Exit Premium</label>
+  <input id="exitPrice" type="number" step="0.05">
+  <button onclick="closeTrade()" style="width:100%">CLOSE TRADE & CALCULATE P&L</button>
+ </div>
+</section>
+
+<section id="history" class="panel">
+ <div class="card">
+  <h3>TRADE HISTORY</h3>
+  <div class="tablewrap">
+   <table>
+    <thead><tr><th>DATE</th><th>INDEX</th><th>TYPE</th><th>ENTRY</th><th>EXIT</th><th>P&L</th><th>STATUS</th></tr></thead>
+    <tbody id="historyTable"></tbody>
+   </table>
+  </div>
+  <button class="secondary" onclick="exportCSV()" style="width:100%;margin-top:12px">EXPORT CSV</button>
+ </div>
+</section>
+
+<section id="risk" class="panel">
+ <div class="card">
+  <h3>RISK MANAGEMENT CALCULATOR</h3>
+  <label>Account Capital ₹</label>
+  <input id="capital" type="number" value="100000">
+  <label>Risk per Trade (%)</label>
+  <input id="riskPercent" type="number" value="1" step="0.1">
+  <label>Entry Premium</label>
+  <input id="riskEntry" type="number">
+  <label>Stop Loss Premium</label>
+  <input id="riskSL" type="number">
+  <button onclick="calculateRisk()" style="width:100%">CALCULATE POSITION SIZE</button>
+  <div class="metric" style="margin-top:12px">
+   <small>MAXIMUM RISK</small><b id="maxRisk">₹0</b>
+   <small>QUANTITY (UNITS)</small><b id="positionSize">0</b>
+  </div>
+  <small>Estimated maximum loss excludes brokerage, taxes and slippage.</small>
+ </div>
+</section>
+
+<section id="reports" class="panel">
+ <div class="card">
+  <h3>P&L REPORTS</h3>
+  <div class="grid">
+   <div class="metric"><small>TODAY</small><b id="dailyPnl">₹0</b></div>
+   <div class="metric"><small>THIS WEEK</small><b id="weeklyPnl">₹0</b></div>
+   <div class="metric"><small>THIS MONTH</small><b id="monthlyPnl">₹0</b></div>
+   <div class="metric"><small>MAX DRAWDOWN</small><b id="drawdown">₹0</b></div>
+  </div>
+  <small>Reports use closed paper trades recorded in this browser.</small>
+ </div>
+ <div class="card">
+  <h3>BACKTESTING</h3>
+  <p class="yellow">Historical backtesting is not connected yet.</p>
+  <p class="muted">No simulated win rate or backtest result is displayed.</p>
+ </div>
+</section>
+
+<script>
+const API="https://rushi-ai-market-engine-pro.onrender.com";
+const STORE="rushi_trade_analytics_v1";
+let trades=[];
+
+function loadTrades(){
+ try{trades=JSON.parse(localStorage.getItem(STORE)||"[]");}
+ catch(e){trades=[];}
+ render();
+}
+function saveTrades(){
+ localStorage.setItem(STORE,JSON.stringify(trades));
+ render();
+}
+function showTab(id){
+ document.querySelectorAll(".panel").forEach(p=>p.classList.remove("active"));
+ document.getElementById(id).classList.add("active");
+}
+function money(v){
+ return "₹"+Number(v||0).toLocaleString("en-IN",{maximumFractionDigits:2});
+}
+async function getAnalysis(index){
+ const r=await fetch(API+"/api/ai/analyze?index="+index);
+ if(!r.ok)throw Error("API "+r.status);
+ return await r.json();
+}
+async function loadMarkets(){
+ document.getElementById("connection").textContent="CONNECTING";
+ const indexes=["nifty","banknifty","sensex"];
+ const results=await Promise.allSettled(indexes.map(getAnalysis));
+ let html="";
+ results.forEach((result,i)=>{
+  const name=indexes[i].toUpperCase();
+  if(result.status!=="fulfilled"){
+   html+=`<tr><td>${name}</td><td>--</td><td>API ERROR</td><td>--</td></tr>`;
+   return;
+  }
+  const d=result.value;
+  const spot=d.spot??"--";
+  const signal=d.market?.signal||"WAIT";
+  const score=d.market?.score??"--";
+  document.getElementById(indexes[i]).textContent=Number(spot).toLocaleString("en-IN");
+  document.getElementById(indexes[i]+"Signal").textContent=signal;
+  html+=`<tr><td>${name}</td><td>${spot}</td><td>${signal}</td><td>${score}</td></tr>`;
+ });
+ document.getElementById("signalTable").innerHTML=html;
+ document.getElementById("engine").textContent="LIVE";
+ document.getElementById("connection").textContent=results.some(x=>x.status==="fulfilled")?"CONNECTED":"ERROR";
+}
+function addTrade(){
+ const index=document.getElementById("tradeIndex").value;
+ const side=document.getElementById("tradeSide").value;
+ const instrument=document.getElementById("instrument").value.trim();
+ const entry=Number(document.getElementById("entry").value);
+ const qty=Number(document.getElementById("qty").value);
+ const sl=Number(document.getElementById("sl").value);
+ const target=Number(document.getElementById("target").value);
+ if(!instrument||entry<=0||qty<=0||sl<=0||target<=0){
+  alert("सर्व माहिती योग्य भरा.");return;
+ }
+ if(side==="CE"&&(sl>=entry||target<=entry)||side==="PE"&&(sl>=entry||target<=entry)){
+  alert("BUY option साठी SL Entry पेक्षा कमी आणि Target Entry पेक्षा जास्त असावा.");return;
+ }
+ trades.unshift({
+  id:Date.now(),date:new Date().toISOString(),index,side,instrument,
+  entry,qty,sl,target,exit:null,pnl:null,status:"OPEN"
+ });
+ saveTrades();
+ alert("Paper trade saved!");
+}
+function closeTrade(){
+ const id=Number(document.getElementById("closeId").value);
+ const exit=Number(document.getElementById("exitPrice").value);
+ const t=trades.find(x=>x.id===id&&x.status==="OPEN");
+ if(!t||exit<=0){alert("Open trade निवडा आणि योग्य Exit भरा.");return;}
+ t.exit=exit;
+ t.exitDate=new Date().toISOString();
+ t.pnl=(exit-t.entry)*t.qty;
+ t.status=t.pnl>0?"WIN":t.pnl<0?"LOSS":"BREAKEVEN";
+ saveTrades();
+ document.getElementById("exitPrice").value="";
+ alert("Trade closed. P&L: "+money(t.pnl));
+}
+function calculateRisk(){
+ const capital=Number(document.getElementById("capital").value);
+ const pct=Number(document.getElementById("riskPercent").value);
+ const entry=Number(document.getElementById("riskEntry").value);
+ const sl=Number(document.getElementById("riskSL").value);
+ const risk=capital*pct/100;
+ const diff=entry-sl;
+ if(capital<=0||pct<=0||pct>100||diff<=0){
+  alert("Capital, risk आणि Entry/SL तपासा.");return;
+ }
+ document.getElementById("maxRisk").textContent=money(risk);
+ document.getElementById("positionSize").textContent=Math.floor(risk/diff);
+}
+function render(){
+ const closed=trades.filter(t=>t.status!=="OPEN");
+ const wins=closed.filter(t=>t.pnl>0);
+ const losses=closed.filter(t=>t.pnl<0);
+ const net=closed.reduce((s,t)=>s+t.pnl,0);
+ const grossWin=wins.reduce((s,t)=>s+t.pnl,0);
+ const grossLoss=Math.abs(losses.reduce((s,t)=>s+t.pnl,0));
+ document.getElementById("totalTrades").textContent=trades.length;
+ document.getElementById("winRate").textContent=closed.length?(wins.length/closed.length*100).toFixed(1)+"%":"0%";
+ document.getElementById("netPnl").textContent=money(net);
+ document.getElementById("netPnl").className=net>=0?"green":"red";
+ document.getElementById("profitFactor").textContent=grossLoss? (grossWin/grossLoss).toFixed(2):(grossWin?"∞":"--");
+ const open=trades.filter(t=>t.status==="OPEN");
+ document.getElementById("closeId").innerHTML=open.map(t=>`<option value="${t.id}">${t.instrument} | Entry ${t.entry}</option>`).join("");
+ document.getElementById("historyTable").innerHTML=trades.map(t=>`<tr><td>${new Date(t.date).toLocaleDateString()}</td><td>${t.index.toUpperCase()}</td><td>${t.side}</td><td>${t.entry}</td><td>${t.exit??"--"}</td><td class="${(t.pnl||0)>=0?"green":"red"}">${t.pnl===null?"--":money(t.pnl)}</td><td>${t.status}</td></tr>`).join("")||'<tr><td colspan="7">No trades recorded</td></tr>';
+ const now=new Date();
+ const dayStart=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+ const weekStart=new Date(dayStart);weekStart.setDate(dayStart.getDate()-((dayStart.getDay()+6)%7));
+ const monthStart=new Date(now.getFullYear(),now.getMonth(),1);
+ const sumSince=start=>closed.filter(t=>new Date(t.exitDate)>=start).reduce((s,t)=>s+t.pnl,0);
+ document.getElementById("dailyPnl").textContent=money(sumSince(dayStart));
+ document.getElementById("weeklyPnl").textContent=money(sumSince(weekStart));
+ document.getElementById("monthlyPnl").textContent=money(sumSince(monthStart));
+ let cumulative=0,peak=0,maxDD=0;
+ [...closed].reverse().forEach(t=>{cumulative+=t.pnl;peak=Math.max(peak,cumulative);maxDD=Math.max(maxDD,peak-cumulative);});
+ document.getElementById("drawdown").textContent=money(maxDD);
+}
+function exportCSV(){
+ const rows=[["Date","Index","Side","Instrument","Entry","Exit","Quantity","P&L","Status"]];
+ trades.forEach(t=>rows.push([t.date,t.index,t.side,t.instrument,t.entry,t.exit??"",t.qty,t.pnl??"",t.status]));
+ const csv=rows.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(",")).join("\n");
+ const blob=new Blob([csv],{type:"text/csv"});
+ const url=URL.createObjectURL(blob);
+ const a=document.createElement("a");a.href=url;a.download="rushi-paper-trades.csv";a.click();
+ URL.revokeObjectURL(url);
+}
+loadTrades();
+loadMarkets();
+setInterval(loadMarkets,30000);
+</script>
+</body>
+</html>
