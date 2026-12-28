@@ -1,0 +1,552 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RUSHI NIFTY LIVE PRO - PAGE 2</title>
+
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;padding:12px;
+ background:#080d18;color:#e8edf7;
+ font-family:Arial,sans-serif
+}
+header{
+ display:flex;justify-content:space-between;
+ align-items:center;flex-wrap:wrap;gap:10px;
+ margin-bottom:14px
+}
+h2{margin:0;color:#36d6a3;font-size:20px}
+button,select{
+ background:#17243a;color:white;border:1px solid #34445e;
+ padding:10px;border-radius:7px
+}
+.panel{
+ background:#111c2e;border:1px solid #263750;
+ border-radius:12px;padding:12px;margin-bottom:12px;
+ min-width:0
+}
+.grid{
+ display:grid;grid-template-columns:1fr 1fr;
+ gap:12px;align-items:stretch
+}
+.chartBox{height:440px;overflow:hidden}
+.chartBox iframe{width:100%;height:100%;border:0}
+.optionBox{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th,td{
+ padding:9px 6px;text-align:right;
+ border-bottom:1px solid #283750;white-space:nowrap
+}
+th{color:#9eb3d1;background:#17243a}
+td:first-child,th:first-child{text-align:center}
+.ce{color:#35d69d}
+.pe{color:#ff657b}
+.atm{background:#263d5a;font-weight:bold}
+.value{font-size:22px;font-weight:bold;margin-top:7px}
+.muted{color:#91a2bd;font-size:12px}
+.cards{
+ display:grid;grid-template-columns:repeat(4,1fr);
+ gap:10px
+}
+.metric{
+ background:#17243a;border-radius:9px;padding:12px;
+ min-width:0
+}
+.metric b{display:block;margin-top:7px;font-size:17px}
+.green{color:#32d69b}
+.red{color:#ff657b}
+.yellow{color:#ffd166}
+.sectionTitle{font-weight:bold;margin-bottom:10px;color:#60b9ff}
+#status{font-size:12px;color:#35d69d}
+#message{color:#ffbd69;font-size:12px;margin-top:8px}
+@media(max-width:800px){
+ .grid{grid-template-columns:1fr}
+ .chartBox{height:350px}
+ .cards{grid-template-columns:repeat(2,1fr)}
+}
+</style>
+</head>
+
+<body>
+
+<header>
+ <div>
+  <h2>RUSHI NIFTY LIVE PRO</h2>
+  <div class="muted">PAGE 2 • LIVE CHART + OPTION CHAIN</div>
+ </div>
+ <div>
+  <button onclick="location.href='/'">PAGE 1</button>
+ </div>
+</header>
+
+<div class="panel">
+ <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+  <select id="index">
+   <option value="nifty">NIFTY 50</option>
+   <option value="banknifty">BANK NIFTY</option>
+   <option value="sensex">SENSEX</option>
+  </select>
+
+  <select id="expiry">
+   <option value="">Loading expiry...</option>
+  </select>
+
+  <button onclick="refreshAll()">REFRESH</button>
+  <span id="status">CONNECTING...</span>
+ </div>
+ <div class="value" id="spot">--</div>
+ <div class="muted" id="change">Waiting for live data...</div>
+ <div id="message"></div>
+</div>
+
+<!-- CHART AND OPTION CHAIN SIDE BY SIDE -->
+<div class="grid">
+
+ <div class="panel">
+  <div class="sectionTitle">LIVE MARKET CHART</div>
+  <div class="chartBox">
+   <iframe id="chart"
+    src="https://www.tradingview.com/widgetembed/?symbol=NSE%3ANIFTY&interval=1&theme=dark&style=1&locale=en&hide_top_toolbar=false&allow_symbol_change=true&save_image=false&calendar=false&hide_volume=false"
+    allowfullscreen>
+   </iframe>
+  </div>
+  <div class="muted">
+   TradingView chart. Chart data is provided by TradingView.
+  </div>
+ </div>
+
+ <div class="panel optionBox">
+  <div class="sectionTitle">LIVE OPTION CHAIN</div>
+  <div class="muted" id="chainInfo">Waiting for option chain...</div>
+  <table>
+   <thead>
+    <tr>
+     <th>CE OI</th>
+     <th>CE OI CHG</th>
+     <th>CE LTP</th>
+     <th>STRIKE</th>
+     <th>PE LTP</th>
+     <th>PE OI CHG</th>
+     <th>PE OI</th>
+    </tr>
+   </thead>
+   <tbody id="chainRows">
+    <tr><td colspan="7">Loading...</td></tr>
+   </tbody>
+  </table>
+  <div class="muted" style="margin-top:8px">
+   ATM च्या जवळचे 7 strikes दाखवले आहेत.
+  </div>
+ </div>
+
+</div>
+
+<div class="panel">
+ <div class="sectionTitle">LIVE MARKET ANALYSIS</div>
+ <div class="cards">
+  <div class="metric">
+   <span class="muted">MARKET BIAS</span>
+   <b id="bias">--</b>
+  </div>
+  <div class="metric">
+   <span class="muted">SIGNAL</span>
+   <b id="signal">--</b>
+  </div>
+  <div class="metric">
+   <span class="muted">OPTION PCR</span>
+   <b id="pcr">--</b>
+  </div>
+  <div class="metric">
+   <span class="muted">MAX PAIN</span>
+   <b id="maxPain">--</b>
+  </div>
+ </div>
+</div>
+
+<div class="panel">
+ <div class="sectionTitle">NEXT 1 MINUTE – ESTIMATED MOVE</div>
+ <div class="cards">
+  <div class="metric">
+   <span class="muted">1 MIN TREND</span>
+   <b id="trend1">--</b>
+  </div>
+  <div class="metric">
+   <span class="muted">5 MIN TREND</span>
+   <b id="trend5">--</b>
+  </div>
+  <div class="metric">
+   <span class="muted">15 MIN TREND</span>
+   <b id="trend15">--</b>
+  </div>
+  <div class="metric">
+   <span class="muted">1 MIN ATR</span>
+   <b id="atr">--</b>
+  </div>
+ </div>
+ <div class="metric" style="margin-top:10px">
+  <span class="muted">APPROXIMATE 1 MINUTE PRICE SCENARIO</span>
+  <b id="nextMove">--</b>
+  <div class="muted" id="moveNote">
+   Waiting for analysis...
+  </div>
+ </div>
+</div>
+
+<div class="panel">
+ <div class="sectionTitle">AUTOMATIC ITM / OTM OPTION ANALYSIS</div>
+ <div class="muted" id="optionDirection">Direction: --</div>
+ <div class="grid" style="margin-top:10px">
+  <div class="metric">
+   <span class="green">ITM OPTION</span>
+   <b id="itmStrike">--</b>
+   <div class="muted" id="itmDetails">Waiting...</div>
+   <b id="itmEstimate">--</b>
+   <div class="muted">Estimated premium scenario</div>
+  </div>
+  <div class="metric">
+   <span class="yellow">OTM OPTION</span>
+   <b id="otmStrike">--</b>
+   <div class="muted" id="otmDetails">Waiting...</div>
+   <b id="otmEstimate">--</b>
+   <div class="muted">Estimated premium scenario</div>
+  </div>
+ </div>
+</div>
+
+<div class="panel">
+ <div class="sectionTitle">TECHNICAL STRUCTURE</div>
+ <div class="cards">
+  <div class="metric">
+   <span class="muted">RSI</span><b id="rsi">--</b>
+  </div>
+  <div class="metric">
+   <span class="muted">ADX</span><b id="adx">--</b>
+  </div>
+  <div class="metric">
+   <span class="muted">SUPPORT</span><b id="support">--</b>
+  </div>
+  <div class="metric">
+   <span class="muted">RESISTANCE</span><b id="resistance">--</b>
+  </div>
+ </div>
+ <div class="metric" style="margin-top:10px">
+  <span class="muted">BOS / CHoCH / STRUCTURE</span>
+  <b id="structure">--</b>
+  <div class="muted" id="reason"></div>
+ </div>
+</div>
+
+<div class="muted" style="text-align:center;padding:12px">
+ Data refreshes automatically. Premium estimates use current option delta
+ and estimated index movement; gamma and IV changes are not included.
+ These are analytical estimates, not guaranteed predictions or trade orders.
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+
+let lastChain = null;
+let lastAnalysis = null;
+let lastQuote = null;
+let busy = false;
+
+function num(v, digits=2){
+ if(v===null || v===undefined || v==="") return "--";
+ const n=Number(v);
+ return Number.isFinite(n) ? n.toFixed(digits) : "--";
+}
+
+function fmt(v){
+ if(v===null || v===undefined) return "--";
+ return Number(v).toLocaleString("en-IN",{maximumFractionDigits:2});
+}
+
+function trendText(v){
+ if(!v) return "--";
+ if(typeof v==="object") v=v.trend || v.direction;
+ return String(v).toUpperCase();
+}
+
+function setColor(el,value){
+ el.className="";
+ const s=String(value||"").toUpperCase();
+ if(s.includes("BULL") || s.includes("BUY CE")) el.classList.add("green");
+ else if(s.includes("BEAR") || s.includes("BUY PE")) el.classList.add("red");
+ else el.classList.add("yellow");
+}
+
+async function api(url){
+ const r=await fetch(url,{cache:"no-store"});
+ if(!r.ok) throw new Error("API "+r.status);
+ const j=await r.json();
+ if(j.status==="error") throw new Error(j.message||"API error");
+ return j;
+}
+
+function chartSymbol(index){
+ const symbols={
+  nifty:"NSE:NIFTY",
+  banknifty:"NSE:BANKNIFTY",
+  sensex:"BSE:SENSEX"
+ };
+ return symbols[index]||"NSE:NIFTY";
+}
+
+function updateChart(){
+ const symbol=encodeURIComponent(chartSymbol($("index").value));
+ $("chart").src=
+ "https://www.tradingview.com/widgetembed/?symbol="+symbol+
+ "&interval=1&theme=dark&style=1&locale=en"+
+ "&hide_top_toolbar=false&allow_symbol_change=true"+
+ "&save_image=false&calendar=false&hide_volume=false";
+}
+
+async function loadExpiries(){
+ const index=$("index").value;
+ const data=await api("/api/expiries?index="+index);
+ const list=data.expiries || data.data || [];
+ const select=$("expiry");
+ const old=select.value;
+ select.innerHTML="";
+ list.forEach(x=>{
+  const value=typeof x==="string"?x:(x.expiry||x.date||"");
+  if(!value)return;
+  const op=document.createElement("option");
+  op.value=value;op.textContent=value;
+  select.appendChild(op);
+ });
+ if(old && list.some(x=>(typeof x==="string"?x:(x.expiry||x.date))===old)){
+  select.value=old;
+ }
+ if(!select.value && list.length) select.selectedIndex=0;
+}
+
+function renderChain(data){
+ const rows=data.rows||[];
+ lastChain=data;
+ $("chainInfo").textContent=
+ "Expiry: "+(data.expiry||$("expiry").value)+
+ " | Spot: "+fmt(data.spot);
+
+ $("pcr").textContent=num(data.pcr,2);
+ $("maxPain").textContent=fmt(data.maxPain);
+
+ if(!rows.length){
+  $("chainRows").innerHTML=
+   '<tr><td colspan="7">Option chain data unavailable</td></tr>';
+  return;
+ }
+
+ const spot=Number(data.spot||lastQuote?.ltp||0);
+ const sorted=[...rows].sort((a,b)=>Number(a.strike)-Number(b.strike));
+ let atmIndex=0;
+ sorted.forEach((r,i)=>{
+  if(Math.abs(Number(r.strike)-spot)<
+     Math.abs(Number(sorted[atmIndex].strike)-spot)) atmIndex=i;
+ });
+ const start=Math.max(0,atmIndex-3);
+ const selected=sorted.slice(start,start+7);
+
+ $("chainRows").innerHTML=selected.map(r=>{
+  const c=r.call||{};
+  const p=r.put||{};
+  const isATM=Math.abs(Number(r.strike)-spot)<
+    Math.abs(Number(selected[0]?.strike||0)-spot)*0.001+0.01;
+  return `<tr class="${isATM?'atm':''}">
+   <td class="ce">${fmt(c.oi)}</td>
+   <td class="ce">${fmt(c.oiChange)}</td>
+   <td class="ce">${num(c.ltp)}</td>
+   <td>${fmt(r.strike)}</td>
+   <td class="pe">${num(p.ltp)}</td>
+   <td class="pe">${fmt(p.oiChange)}</td>
+   <td class="pe">${fmt(p.oi)}</td>
+  </tr>`;
+ }).join("");
+}
+
+function getTrend(a,tf){
+ return trendText(a?.trends?.[tf] || a?.timeframes?.[tf]);
+}
+
+function renderAnalysis(a){
+ lastAnalysis=a;
+
+ const bias=a.bias||"--";
+ const signal=a.signal||"--";
+ $("bias").textContent=bias;
+ $("signal").textContent=signal;
+ setColor($("bias"),bias);
+ setColor($("signal"),signal);
+
+ const t1=getTrend(a,"1m");
+ const t5=getTrend(a,"5m");
+ const t15=getTrend(a,"15m");
+
+ $("trend1").textContent=t1;
+ $("trend5").textContent=t5;
+ $("trend15").textContent=t15;
+
+ const ind=a.indicators||{};
+ $("atr").textContent=num(ind.atr);
+ $("rsi").textContent=num(ind.rsi);
+ $("adx").textContent=num(ind.adx);
+
+ const ms=a.marketStructure||{};
+ $("support").textContent=fmt(ms.support);
+ $("resistance").textContent=fmt(ms.resistance);
+ $("structure").textContent=
+  (ms.trend||"--")+" | BOS: "+(ms.bos||"--")+
+  " | CHoCH: "+(ms.choch||"--");
+ $("reason").textContent=a.reason||"";
+
+ const spot=Number(a.ltp||lastQuote?.ltp||0);
+ const atr=Number(ind.atr||0);
+ const direction=
+  signal.includes("CE")?"BULLISH":
+  signal.includes("PE")?"BEARISH":
+  t1.includes("BULL")?"BULLISH":
+  t1.includes("BEAR")?"BEARISH":"WAIT";
+
+ let low=spot,high=spot;
+ const step=atr>0?atr*0.25:0;
+ if(direction==="BULLISH") high=spot+step;
+ else if(direction==="BEARISH") low=spot-step;
+ else {low=spot-step;high=spot+step;}
+
+ $("nextMove").textContent=
+  fmt(low)+" – "+fmt(high);
+ $("moveNote").textContent=
+  direction+" scenario • Approximate ATR-based range, not a forecast.";
+
+ renderSelectedOptions(direction,spot,low,high);
+}
+
+function renderSelectedOptions(direction,spot,low,high){
+ if(!lastChain || !lastChain.rows) return;
+
+ const side=direction==="BULLISH"?"call":
+            direction==="BEARISH"?"put":null;
+
+ $("optionDirection").textContent=
+  "Direction: "+direction+
+  (side?" | Selected: "+side.toUpperCase():" | No aligned option signal");
+
+ if(!side){
+  ["itmStrike","otmStrike","itmDetails","otmDetails",
+   "itmEstimate","otmEstimate"].forEach(id=>$(id).textContent="WAIT");
+  return;
+ }
+
+ const rows=lastChain.rows;
+ const sorted=[...rows].sort((a,b)=>Number(a.strike)-Number(b.strike));
+
+ let itm,otm;
+ if(side==="call"){
+  itm=sorted.filter(r=>Number(r.strike)<spot).pop();
+  otm=sorted.find(r=>Number(r.strike)>spot);
+ }else{
+  itm=sorted.find(r=>Number(r.strike)>spot);
+  otm=sorted.filter(r=>Number(r.strike)<spot).pop();
+ }
+
+ showOption("itm",itm,side,spot,low,high);
+ showOption("otm",otm,side,spot,low,high);
+}
+
+function showOption(prefix,row,side,spot,low,high){
+ if(!row){
+  $(prefix+"Strike").textContent="Not available";
+  $(prefix+"Details").textContent="Strike unavailable";
+  $(prefix+"Estimate").textContent="--";
+  return;
+ }
+
+ const o=row[side]||{};
+ const premium=Number(o.ltp);
+ const delta=Number(o.delta);
+ $(prefix+"Strike").textContent=
+  fmt(row.strike)+" "+side.toUpperCase();
+
+ $(prefix+"Details").textContent=
+  "LTP: "+num(premium)+" | OI: "+fmt(o.oi)+
+  " | OI Chg: "+fmt(o.oiChange)+
+  " | Delta: "+num(delta,3);
+
+ if(Number.isFinite(premium) && Number.isFinite(delta)){
+  const p1=premium+delta*(low-spot);
+  const p2=premium+delta*(high-spot);
+  $(prefix+"Estimate").textContent=
+   num(Math.min(p1,p2))+" – "+num(Math.max(p1,p2));
+ }else{
+  $(prefix+"Estimate").textContent="Delta unavailable";
+ }
+}
+
+async function refreshAll(){
+ if(busy)return;
+ busy=true;
+ try{
+  const index=$("index").value;
+  const expiry=$("expiry").value;
+
+  const results=await Promise.all([
+   api("/api/quote?index="+index),
+   api("/api/analysis?index="+index),
+   expiry?api("/api/option-chain?index="+index+
+    "&expiry="+encodeURIComponent(expiry)):Promise.resolve(null)
+  ]);
+
+  const quote=results[0];
+  const analysis=results[1];
+  const chain=results[2];
+
+  lastQuote=quote;
+  const spot=Number(quote.ltp||quote.spot||analysis.ltp||0);
+  $("spot").textContent=fmt(spot);
+  $("change").textContent=
+   "Change: "+num(quote.change)+" ("+
+   num(quote.changePercent)+"%)";
+
+  renderAnalysis(analysis);
+  if(chain)renderChain(chain);
+
+  $("status").textContent="CONNECTED • "+new Date().toLocaleTimeString();
+  $("message").textContent="";
+ }catch(e){
+  $("status").textContent="API ERROR";
+  $("message").textContent=e.message+
+   " • Check server connection and API token.";
+ }finally{
+  busy=false;
+ }
+}
+
+$("index").addEventListener("change",async()=>{
+ updateChart();
+ try{
+  await loadExpiries();
+  await refreshAll();
+ }catch(e){
+  $("message").textContent=e.message;
+ }
+});
+
+$("expiry").addEventListener("change",refreshAll);
+
+async function start(){
+ try{
+  await loadExpiries();
+  await refreshAll();
+ }catch(e){
+  $("message").textContent=e.message;
+ }
+ setInterval(refreshAll,5000);
+}
+
+start();
+</script>
+</body>
+</html>
