@@ -299,161 +299,188 @@ RUSHI AI TRADING INTELLIGENCE PRO • ANALYTICS ONLY
 
 </div>
 
-<script>
+
 (() => {
+"use strict";
 
 const $ = id => document.getElementById(id);
 let timer = null;
 let busy = false;
 
+const API = "https://rushi-ai-market-engine-pro.onrender.com/api/ai/analyze";
+
 const fmt = v => {
-if(v === null || v === undefined || v === "") return "--";
-if(!Number.isFinite(Number(v))) return "--";
-return Number(v).toLocaleString("en-IN",{maximumFractionDigits:2});
+  if(v === null || v === undefined || v === "") return "--";
+  if(!Number.isFinite(Number(v))) return "--";
+  return Number(v).toLocaleString("en-IN",{maximumFractionDigits:2});
 };
 
 const put = (id,v) => {
-$(id).textContent = v === null || v === undefined || v === "" ? "--" : String(v);
+  const el = $(id);
+  if(el) el.textContent =
+    v === null || v === undefined || v === "" ? "--" : String(v);
 };
-
-const nested = (o,path) =>
-path.split(".").reduce((a,k)=>a==null?undefined:a[k],o);
-
 
 async function load(){
 
-if(busy) return;
-busy = true;
+  if(busy) return;
+  busy = true;
 
-$("connection").textContent = "CONNECTING";
-$("connection").style.color = "var(--yellow)";
-$("message").textContent = "Fetching live market data...";
-$("message").classList.remove("error");
+  $("connection").textContent = "CONNECTING";
+  $("connection").style.color = "var(--yellow)";
+  $("message").textContent = "Connecting to AI server...";
+  $("message").classList.remove("error");
 
-try{
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(),20000);
 
-const market = $("market").value;
+  try {
 
-const response = await fetch(
-"https://rushi-ai-market-engine-pro.onrender.com/api/ai/analyze?index="+encodeURIComponent(market),
-{
-cache:"no-store",
-headers:{"Accept":"application/json"}
+    const market = $("market").value;
+
+    const response = await fetch(
+      API + "?index=" + encodeURIComponent(market) + "&_=" + Date.now(),
+      {
+        method:"GET",
+        cache:"no-store",
+        headers:{"Accept":"application/json"},
+        signal:controller.signal
+      }
+    );
+
+    const raw = await response.text();
+    let d;
+
+    try {
+      d = JSON.parse(raw);
+    } catch(e) {
+      throw new Error("AI server returned invalid JSON.");
+    }
+
+    if(!response.ok) {
+      throw new Error("AI server HTTP error: " + response.status);
+    }
+
+    if(d.status !== "success") {
+      throw new Error(d.message || "AI analysis unavailable.");
+    }
+
+    const m = d.market || {};
+    const tech = d.technical || {};
+    const trends = tech.trends || {};
+    const ind = tech.indicators || {};
+    const structure = tech.structure || {};
+    const opt = d.selectedOption || {};
+    const plan = d.optionPlan || {};
+    const factors = Array.isArray(m.factors) ? m.factors : [];
+
+    const up = factors
+      .filter(x => Number(x.points) > 0)
+      .reduce((s,x) => s + Number(x.points),0);
+
+    const down = factors
+      .filter(x => Number(x.points) < 0)
+      .reduce((s,x) => s + Math.abs(Number(x.points)),0);
+
+    put("spot",fmt(d.spot));
+    put("indexName",String(d.index || market).toUpperCase());
+
+    put("prediction",m.bias || "WAIT");
+    put("score","Model Score: " + fmt(m.score));
+    put("entrySignal",m.signal || "WAIT");
+    put("entryReason",m.reason || "--");
+
+    put("confirm",
+      trends["5m"] && trends["15m"] &&
+      trends["5m"] !== "WAITING FOR DATA" &&
+      trends["15m"] !== "WAITING FOR DATA"
+      ? "TIMEFRAME DATA READY" : "PENDING"
+    );
+
+    put("upScore",fmt(up));
+    put("downScore",fmt(down));
+    put("bias",m.bias || "--");
+
+    put("optionSide",opt.side || "--");
+    put("strike",fmt(opt.strike));
+
+    put("entry",fmt(plan.entry));
+    put("sl",fmt(plan.stopLoss));
+    put("target1",fmt(plan.target1));
+    put("target2",fmt(plan.target2));
+
+    put("reason",m.reason || "No explanation available.");
+
+    put("ce",opt.side === "CE" ? fmt(opt.ltp) : "--");
+    put("pe",opt.side === "PE" ? fmt(opt.ltp) : "--");
+
+    put("t1",trends["1m"] || "--");
+    put("t5",trends["5m"] || "--");
+    put("t15",trends["15m"] || "--");
+
+    put("rsi",fmt(ind.rsi));
+    put("atr",fmt(ind.atr));
+    put("adx",fmt(ind.adx));
+    put("structure",JSON.stringify(structure));
+
+    put("trailMode","NOT AVAILABLE");
+    put("initialSL","--");
+    put("activeSL","--");
+    put("exitStatus","ANALYTICS ONLY");
+
+    put("apiStatus","SUCCESS");
+    put("candleCount","Not supplied");
+    put("c5Count","Not supplied");
+    put("c15Count","Not supplied");
+    put("tenSec","NOT CONNECTED");
+    put("modelType","RULE-BASED DATA SCORE");
+    put("updated",new Date().toLocaleTimeString());
+
+    $("connection").textContent = "CONNECTED";
+    $("connection").style.color = "var(--green)";
+    $("message").textContent = "AI analysis received successfully.";
+
+  } catch(err) {
+
+    $("connection").textContent = "ERROR";
+    $("connection").style.color = "var(--red)";
+    put("apiStatus","ERROR");
+
+    $("message").textContent =
+      err.name === "AbortError"
+      ? "AI server timeout. Request took more than 20 seconds."
+      : "Connection error: " + err.message;
+
+    $("message").classList.add("error");
+
+  } finally {
+    clearTimeout(timeout);
+    busy = false;
+  }
 }
-);
 
-const raw = await response.text();
-let d;
-
-try{
-d = JSON.parse(raw);
-}catch(e){
-throw new Error("Invalid JSON response from AI server");
+function startTimer(){
+  if(timer) clearInterval(timer);
+  timer = setInterval(load,Number($("interval").value));
 }
 
-if(!response.ok || d.status === "error"){
-throw new Error(d.message || "API request failed");
-}
+$("refresh").addEventListener("click",load);
+$("market").addEventListener("change",load);
+$("interval").addEventListener("change",startTimer);
 
-if(d.status !== "success"){
-throw new Error("Unexpected API response");
-}
+document.querySelectorAll(".tab").forEach(btn => {
+  btn.addEventListener("click",() => {
+    document.querySelectorAll(".tab").forEach(x =>
+      x.classList.toggle("active",x === btn)
+    );
+    document.querySelectorAll(".panel").forEach(x =>
+      x.classList.toggle("active",x.id === btn.dataset.tab)
+    );
+  });
+});
 
-const m = d.market || {};
-const tech = d.technical || {};
-const trends = tech.trends || {};
-const ind = tech.indicators || {};
-const structure = tech.structure || {};
-const opt = d.selectedOption || {};
-const plan = d.optionPlan || {};
-
-const factors = m.factors || [];
-
-const up = factors
-.filter(x => Number(x.points) > 0)
-.reduce((s,x) => s + Number(x.points), 0);
-
-const down = factors
-.filter(x => Number(x.points) < 0)
-.reduce((s,x) => s + Math.abs(Number(x.points)), 0);
-
-put("spot",fmt(d.spot));
-put("indexName",String(d.index || "").toUpperCase());
-
-put("prediction",m.bias || "WAIT");
-put("score","Model Score: "+fmt(m.score));
-put("entrySignal",m.signal || "WAIT");
-put("entryReason",m.reason || "--");
-
-put("confirm",
-trends["5m"] && trends["15m"] &&
-trends["5m"] !== "WAITING FOR DATA" &&
-trends["15m"] !== "WAITING FOR DATA"
-? "TIMEFRAME DATA READY" : "PENDING"
-);
-
-put("upScore",fmt(up));
-put("downScore",fmt(down));
-put("bias",m.bias || "--");
-
-put("optionSide",opt.side || "--");
-put("strike",fmt(opt.strike));
-
-put("entry",fmt(plan.entry));
-put("sl",fmt(plan.stopLoss));
-put("target1",fmt(plan.target1));
-put("target2",fmt(plan.target2));
-
-put("reason",m.reason || "No explanation available.");
-
-put("ce",opt.side === "CE" ? fmt(opt.ltp) : "--");
-put("pe",opt.side === "PE" ? fmt(opt.ltp) : "--");
-
-put("t1",trends["1m"] || "--");
-put("t5",trends["5m"] || "--");
-put("t15",trends["15m"] || "--");
-
-put("rsi",fmt(ind.rsi));
-put("atr",fmt(ind.atr));
-put("adx",fmt(ind.adx));
-
-put("structure",JSON.stringify(structure));
-
-put("trailMode","NOT AVAILABLE");
-put("initialSL","--");
-put("activeSL","--");
-put("exitStatus","ANALYTICS ONLY");
-
-put("apiStatus","SUCCESS");
-put("candleCount","Not supplied");
-put("c5Count","Not supplied");
-put("c15Count","Not supplied");
-put("tenSec","NOT CONNECTED");
-put("modelType","RULE-BASED DATA SCORE");
-put("updated",new Date().toLocaleTimeString());
-
-$("connection").textContent = "CONNECTED";
-$("connection").style.color = "var(--green)";
-$("message").textContent = "Live AI market analysis received.";
-
-}catch(err){
-
-$("connection").textContent = "ERROR";
-$("connection").style.color = "var(--red)";
-$("apiStatus").textContent = "ERROR";
-$("message").textContent = err.message || "Unable to fetch market data.";
-$("message").classList.add("error");
-
-}finally{
-busy = false;
-}
-
-}
-
-timer = setInterval(load,Number($("interval").value));
+startTimer();
 load();
 
 })();
-</script>
-</body>
-</html>
+
