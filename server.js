@@ -919,16 +919,253 @@ app.get("/api/analysis", async (req, res) => {
 });
 
 // ---------- ERROR HANDLING ----------
+// ---------- RUSHI PREMIUM ANALYZER ----------
 
-app.use((req, res) => {
-  res.status(404).json({
+function premiumTrend(candles) {
+  const closes = candles.map(c => c.close).filter(Number.isFinite);
+  const last = closes[closes.length - 1];
+
+  const e9 = ema(closes, 9);
+  const e20 = ema(closes, 20);
+  const e50 = ema(closes, 50);
+
+  let trend = "WAITING FOR DATA";
+
+  if (e9 !== null && e20 !== null && e50 !== null) {
+    if (last > e9 && e9 > e20 && e20 > e50) trend = "BULLISH";
+    else if (last < e9 && e9 < e20 && e20 < e50) trend = "BEARISH";
+    else trend = "SIDEWAYS";
+  }
+
+  return {
+    trend,
+    ltp: last ?? null,
+    ema9: e9,
+    ema20: e20,
+    ema50: e50,
+    rsi: rsi(closes),
+    atr: atr(candles)
+  };
+}
+
+function premiumPressure(candles) {
+  const recent = candles.slice(-20);
+  let buying = 0;
+  let selling = 0;
+
+  for (const c of recent) {
+    const range = c.high - c.low;
+    if (range <= 0) continue;
+
+    const strength = Math.abs(c.close - c.open) / range;
+
+    if (c.close > c.open) buying += strength;
+    else if (c.close < c.open) selling += strength;
+  }
+
+  const total = buying + selling;
+
+  return {
+    buying: total ? +(buying / total * 100).toFixed(1) : null,
+    selling: total ? +(selling / total * 100).toFixed(1) : null,
+    method: "Candle body pressure estimate, not market depth"
+  };
+}
+
+function premiumStructure(candles) {
+  const recent = candles.slice(-60);
+
+  if (recent.length < 5) {
+    return {
+      status: "WAITING",
+      event: "NONE",
+      swingHigh: null,
+      swingLow: null,
+      support: null,
+      resistance: null
+    };
+  }
+
+  const last = recent[recent.length - 1];
+  const previous = recent.slice(0, -1);
+
+  const swingHigh = Math.max(...previous.map(c => c.high));
+  const swingLow = Math.min(...previous.map(c => c.low));
+
+  let event = "NONE";
+  let structure = "RANGE";
+
+  if (last.close > swingHigh) {
+    event = "BULLISH BOS";
+    structure = "BULLISH";
+  } else if (last.close < swingLow) {
+    event = "BEARISH BOS";
+    structure = "BEARISH";
+  } else {
+    structure = last.close > (swingHigh + swingLow) / 2
+      ? "BULLISH RANGE"
+      : "BEARISH RANGE";
+  }
+
+  return {
+    status: "LIVE",
+    structure,
+    event,
+    swingHigh,
+    swingLow,
+    support: swingLow,
+    resistance: swingHigh
+  };
+}
+
+function premiumOption(row, side) {
+  const option = side === "CE"
+    ? row.call_options
+    : row.put_options;
+
+  if (!option) return null;
+
+  const market = option.market_data || {};
+
+  return {
+    side,
+    strike: num(row.strike_price),
+    premium: num(market.ltp),
+    previousClose: num(market.close_price),
+    volume: num(market.volume) || 0,
+    instrumentKey: option.instrument_key || null
+  };
+}
+
+app.get("/premium", (req, res) => {
+  res.sendFile(__dirname + "/public/premium.html");
+});
+
+app.get("/api/premium-signal", async (req, res) => {
+  try {
+    const indexId = req.query.index || "nifty";
+    getIndex(indexId);
+
+    const [quote, oneMinute, chainData] = await Promise.all([
+      getQuote(indexId),
+      getCandles(indexId),
+      getOptionChain(indexId, req.query.expiry)
+    ]);
+
+    const candles1m = oneMinute;
+    const candles5m = aggregateCandles(oneMinute, 5);
+    const candles15m = aggregateCandles(oneMinute, 15);
+
+    const t1 = premiumTrend(candles1m);
+    const t5 = premiumTrend(candles5m);
+    const t15 = premiumTrend(candles15m);
+
+    const structure = premiumStructure(candles1m);
+    const pressure = premiumPressure(candles1m);
+
+    let signal = "WAIT";
+    let reason = "1m and 5m trends are not aligned.";
+
+    if (t1.trend === "BULLISH" && t5.trend === "BULLISH") {
+      signal = "CE";
+      reason = "1m and 5m trends are bullish.";
+    } else if (t1.trend === "BEARISH" && t5.trend === "BEARISH") {
+      signal = "PE";
+      reason = "1m and 5m trends are bearish.";
+    }
+
+    const spot = quote.ltp;
+    const chain = chainData.chain || [];
+
+    const candidates = chain
+      .map(row => premiumOption(row, signal))
+      .filter(x => x && x.premium !== null && x.premium > 0)
+      .sort((a, b) =>
+        Math.abs(a.strike - spot) - Math.abs(b.strike - spot)
+      );
+
+    const bestOption = signal === "WAIT"
+      ? null
+      : candidates[0] || null;
+
+    const nearby = chainData.nearby || [];
+
+    return res.json({
+      status: "success",
+      index: quote.index,
+      spot,
+      change: quote.change,
+      changePercent: quote.changePercent,
+
+      signal,
+      reason,
+
+      trends: {
+        "1m": t1,
+        "5m": t5,
+        "15m": t15
+      },
+
+      structure,
+      pressure,
+
+      option: {
+        expiry: chainData.expiry,
+        best: bestOption,
+        nearbyCE: nearby.map(r => premiumOption(r, "CE")),
+        nearbyPE: nearby.map(r => premiumOption(r, "PE"))
+      },
+
+      premiumPlan: {
+        entry: bestOption ? bestOption.premium : null,
+        target: null,
+        stopLoss: null,
+        note: "Target and SL require verified option Greeks. Analysis only; no order execution."
+      },
+
+      charts: {
+        "1m": candles1m.slice(-300),
+        "5m": candles5m.slice(-250),
+        "15m": candles15m.slice(-200)
+      },
+
+      dataInfo: {
+        source: "Upstox REST API",
+        refreshType: "Polling with cached candles",
+        candleCacheSeconds: 30,
+        marketDepth: "NOT CONNECTED",
+        orderExecution: false
+      },
+
+      updatedAt: new Date().toISOString()
+    });
+
+  } catch (error) {
+    res.status(500).json({
+      status: "error",
+      message: error.message
+    });
+  }
+});
+
+// ---------- END RUSHI PREMIUM ANALYZER ----------
+// ---------- ERROR HANDLING ----------
+
+app.use((err, req, res, next) => {
+  console.error("SERVER ERROR:", err.message);
+
+  if (res.headersSent) {
+    return next(err);
+  }
+
+  res.status(500).json({
     status: "error",
-    message: "API route not found",
-    path: req.path
+    message: err.message || "Internal Server Error"
   });
 });
 
+// ---------- START SERVER ----------
+
 app.listen(PORT, () => {
   console.log("RUSHI NIFTY LIVE PRO running on port " + PORT);
-  console.log("Upstox token configured:", Boolean(ACCESS_TOKEN));
 });
