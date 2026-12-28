@@ -29,6 +29,7 @@ const cache = new Map();
 
 function cached(key, ttl, fn) {
   const old = cache.get(key);
+
   if (old && Date.now() - old.time < ttl) {
     return Promise.resolve(old.value);
   }
@@ -55,7 +56,9 @@ function getIndex(value) {
 }
 
 async function upstoxGet(url) {
-  if (!TOKEN) throw new Error("UPSTOX_ACCESS_TOKEN missing in Render");
+  if (!TOKEN) {
+    throw new Error("UPSTOX_ACCESS_TOKEN missing in Render");
+  }
 
   const response = await fetch("https://api.upstox.com" + url, {
     headers: {
@@ -205,16 +208,23 @@ function maxPain(rows) {
   return best;
 }
 
+/* FIXED INTRADAY CANDLE API */
 function getCandles(index) {
   return cached("candles:" + index, 10000, async () => {
     const key = INDEXES[index].key;
 
     const data = await upstoxGet(
       "/v3/historical-candle/intraday/" +
-      encodeURIComponent(key) + "/1minute"
+      encodeURIComponent(key) + "/minutes/1"
     );
 
-    return (data.candles || []).map(c => ({
+    const candles = data?.candles || [];
+
+    if (!candles.length) {
+      throw new Error("Upstox returned no intraday candles");
+    }
+
+    return candles.map(c => ({
       time: c[0],
       open: num(c[1]),
       high: num(c[2]),
@@ -703,6 +713,7 @@ function makeTradePlan(t1, t5, t15, price, volatility) {
   };
 }
 
+/* STATUS */
 app.get("/api/status", (req, res) => {
   res.json({
     status: "success",
@@ -711,6 +722,7 @@ app.get("/api/status", (req, res) => {
   });
 });
 
+/* INDEXES */
 app.get("/api/indexes", (req, res) => {
   res.json({
     status: "success",
@@ -721,9 +733,11 @@ app.get("/api/indexes", (req, res) => {
   });
 });
 
+/* LIVE QUOTE */
 app.get("/api/quote", async (req, res) => {
   try {
     const index = getIndex(req.query.index);
+
     const [q, full] = await Promise.all([
       getQuote(index),
       getFullQuote(index).catch(() => ({}))
@@ -741,10 +755,14 @@ app.get("/api/quote", async (req, res) => {
       changePercent: close ? change / close * 100 : 0
     });
   } catch (e) {
-    res.status(500).json({ status: "error", message: e.message });
+    res.status(500).json({
+      status: "error",
+      message: e.message
+    });
   }
 });
 
+/* EXPIRIES */
 app.get("/api/expiries", async (req, res) => {
   try {
     const index = getIndex(req.query.index);
@@ -760,10 +778,14 @@ app.get("/api/expiries", async (req, res) => {
 
     res.json({ status: "success", expiries });
   } catch (e) {
-    res.status(500).json({ status: "error", message: e.message });
+    res.status(500).json({
+      status: "error",
+      message: e.message
+    });
   }
 });
 
+/* LIVE OPTION CHAIN */
 app.get("/api/option-chain", async (req, res) => {
   try {
     const index = getIndex(req.query.index);
@@ -801,11 +823,16 @@ app.get("/api/option-chain", async (req, res) => {
       a.putAskQty += r.put.askQty;
       return a;
     }, {
-      callOI: 0, putOI: 0,
-      callChangeOI: 0, putChangeOI: 0,
-      callVolume: 0, putVolume: 0,
-      callBidQty: 0, callAskQty: 0,
-      putBidQty: 0, putAskQty: 0
+      callOI: 0,
+      putOI: 0,
+      callChangeOI: 0,
+      putChangeOI: 0,
+      callVolume: 0,
+      putVolume: 0,
+      callBidQty: 0,
+      callAskQty: 0,
+      putBidQty: 0,
+      putAskQty: 0
     });
 
     res.json({
@@ -819,10 +846,14 @@ app.get("/api/option-chain", async (req, res) => {
       rows: formatted
     });
   } catch (e) {
-    res.status(500).json({ status: "error", message: e.message });
+    res.status(500).json({
+      status: "error",
+      message: e.message
+    });
   }
 });
 
+/* TECHNICAL ANALYSIS */
 app.get("/api/analysis", async (req, res) => {
   try {
     const index = getIndex(req.query.index);
@@ -858,6 +889,7 @@ app.get("/api/analysis", async (req, res) => {
     const structure60 = marketStructure(candles60);
 
     const hour = lastHourActivity(candles);
+
     const plan = makeTradePlan(
       t1,
       t5,
@@ -900,7 +932,6 @@ app.get("/api/analysis", async (req, res) => {
       },
 
       lastHour: hour,
-
       oiBuildup,
 
       depth: {
@@ -941,6 +972,7 @@ app.get("/api/analysis", async (req, res) => {
   }
 });
 
+/* PAGE ROUTE */
 app.get("*", (req, res) => {
   res.sendFile(path.join(__dirname, "public", "index.html"));
 });
