@@ -358,78 +358,83 @@ if(d.status !== "success"){
 throw new Error("Unexpected API response");
 }
 
-const p = d.prediction || {};
-const en = d.entry || {};
-const tp = d.tradePlan || {};
-const tr = d.trailing || {};
+const m = d.market || {};
+const tech = d.technical || {};
+const trends = tech.trends || {};
+const ind = tech.indicators || {};
+const structure = tech.structure || {};
+const opt = d.selectedOption || {};
+const plan = d.optionPlan || {};
 const dq = d.dataQuality || {};
-const an = p.analysis || d.analysis || {};
+
+const factors = m.factors || [];
+
+const up = factors
+  .filter(x => Number(x.points) > 0)
+  .reduce((s,x) => s + Number(x.points), 0);
+
+const down = factors
+  .filter(x => Number(x.points) < 0)
+  .reduce((s,x) => s + Math.abs(Number(x.points)), 0);
 
 put("spot",fmt(d.spot));
-put("indexName",d.index || market.toUpperCase());
+put("indexName",String(d.index || "").toUpperCase());
 
-put("prediction",p.direction || p.bias || "WAIT");
-put("score",p.score == null ? "Score unavailable" : "Score "+fmt(p.score));
+put("prediction",m.bias || "WAIT");
+put("score","Model Score: "+fmt(m.score));
+put("entrySignal",m.signal || "WAIT");
+put("entryReason",m.reason || "--");
 
-put("entrySignal",en.signal || "WAIT");
-put("entryReason",en.reason || "");
-
-put("confirm",en.fiveMinuteConfirmed ? "CONFIRMED" : "PENDING");
-
-put("upScore",fmt(p.upScore ?? p.bullishScore));
-put("downScore",fmt(p.downScore ?? p.bearishScore));
-put("bias",p.direction || p.bias || "--");
-
-put("optionSide",tp.optionSide);
-put("strike",fmt(tp.strike));
-put("entry",fmt(tp.entry));
-put("sl",fmt(tp.stopLoss));
-put("target1",fmt(tp.target1));
-put("target2",fmt(tp.target2));
-
-put(
-"reason",
-p.reason || p.explanation || en.reason || "No explanation returned by API."
+put("confirm",
+  trends["5m"] && trends["15m"] &&
+  trends["5m"] !== "WAITING FOR DATA" &&
+  trends["15m"] !== "WAITING FOR DATA"
+  ? "TIMEFRAME DATA READY" : "PENDING"
 );
 
-put("ce",fmt(tp.cePremium));
-put("pe",fmt(tp.pePremium));
+put("upScore",fmt(up));
+put("downScore",fmt(down));
+put("bias",m.bias || "--");
 
-const tf = an.timeframes || p.timeframes || d.timeframes || {};
+put("optionSide",opt.side || "--");
+put("strike",fmt(opt.strike));
 
-put("t1",nested(tf,"1m.trend") || "--");
-put("t5",nested(tf,"5m.trend") || "--");
-put("t15",nested(tf,"15m.trend") || "--");
+put("entry",fmt(plan.entry));
+put("sl",fmt(plan.stopLoss));
+put("target1",fmt(plan.target1));
+put("target2",fmt(plan.target2));
 
-const ind = an.indicators || d.indicators || {};
+put("reason",m.reason || "No explanation available.");
+
+put("ce",opt.side === "CE" ? fmt(opt.ltp) : "--");
+put("pe",opt.side === "PE" ? fmt(opt.ltp) : "--");
+
+put("t1",trends["1m"] || "--");
+put("t5",trends["5m"] || "--");
+put("t15",trends["15m"] || "--");
 
 put("rsi",fmt(ind.rsi));
 put("atr",fmt(ind.atr));
 put("adx",fmt(ind.adx));
 
-const ms = an.marketStructure || d.marketStructure || {};
-put("structure",typeof ms === "object" ? JSON.stringify(ms) : ms);
+put("structure",JSON.stringify(structure));
 
-put("trailMode",tr.mode);
-put("initialSL",fmt(tr.initialSL));
-put("activeSL",fmt(tr.activeSL));
-put("exitStatus",tr.exitStatus);
+put("trailMode","NOT AVAILABLE");
+put("initialSL","--");
+put("activeSL","--");
+put("exitStatus","ANALYTICS ONLY");
 
 put("apiStatus","SUCCESS");
-put("candleCount",dq.candleCount);
-put("c5Count",dq.fiveMinuteCandleCount);
-put("c15Count",dq.fifteenMinuteCandleCount);
-put("tenSec",dq.tenSecondFeed);
-put("modelType",dq.modelType);
+put("candleCount","Not supplied");
+put("c5Count","Not supplied");
+put("c15Count","Not supplied");
+put("tenSec","NOT CONNECTED");
+put("modelType","RULE-BASED DATA SCORE");
 put("updated",new Date().toLocaleTimeString());
 
 $("connection").textContent = "CONNECTED";
 $("connection").style.color = "var(--green)";
-$("message").textContent = "Live prediction data received successfully.";
-
-}catch(err){
-
-$("connection").textContent = "API ERROR";
+$("message").textContent = "Live AI market analysis received.";
 $("connection").style.color = "var(--red)";
 $("apiStatus").textContent = "ERROR";
 $("message").textContent = err.message;
