@@ -319,13 +319,16 @@ $(id).textContent = v === null || v === undefined || v === "" ? "--" : String(v)
 const nested = (o,path) =>
 path.split(".").reduce((a,k)=>a==null?undefined:a[k],o);
 
+
 async function load(){
 
 if(busy) return;
 busy = true;
 
 $("connection").textContent = "CONNECTING";
+$("connection").style.color = "var(--yellow)";
 $("message").textContent = "Fetching live market data...";
+$("message").classList.remove("error");
 
 try{
 
@@ -345,9 +348,7 @@ let d;
 try{
 d = JSON.parse(raw);
 }catch(e){
-throw new Error(
-"API JSON response not received. Check server.js prediction route."
-);
+throw new Error("Invalid JSON response from AI server");
 }
 
 if(!response.ok || d.status === "error"){
@@ -365,17 +366,16 @@ const ind = tech.indicators || {};
 const structure = tech.structure || {};
 const opt = d.selectedOption || {};
 const plan = d.optionPlan || {};
-const dq = d.dataQuality || {};
 
 const factors = m.factors || [];
 
 const up = factors
-  .filter(x => Number(x.points) > 0)
-  .reduce((s,x) => s + Number(x.points), 0);
+.filter(x => Number(x.points) > 0)
+.reduce((s,x) => s + Number(x.points), 0);
 
 const down = factors
-  .filter(x => Number(x.points) < 0)
-  .reduce((s,x) => s + Math.abs(Number(x.points)), 0);
+.filter(x => Number(x.points) < 0)
+.reduce((s,x) => s + Math.abs(Number(x.points)), 0);
 
 put("spot",fmt(d.spot));
 put("indexName",String(d.index || "").toUpperCase());
@@ -386,10 +386,10 @@ put("entrySignal",m.signal || "WAIT");
 put("entryReason",m.reason || "--");
 
 put("confirm",
-  trends["5m"] && trends["15m"] &&
-  trends["5m"] !== "WAITING FOR DATA" &&
-  trends["15m"] !== "WAITING FOR DATA"
-  ? "TIMEFRAME DATA READY" : "PENDING"
+trends["5m"] && trends["15m"] &&
+trends["5m"] !== "WAITING FOR DATA" &&
+trends["15m"] !== "WAITING FOR DATA"
+? "TIMEFRAME DATA READY" : "PENDING"
 );
 
 put("upScore",fmt(up));
@@ -435,9 +435,13 @@ put("updated",new Date().toLocaleTimeString());
 $("connection").textContent = "CONNECTED";
 $("connection").style.color = "var(--green)";
 $("message").textContent = "Live AI market analysis received.";
+
+}catch(err){
+
+$("connection").textContent = "ERROR";
 $("connection").style.color = "var(--red)";
 $("apiStatus").textContent = "ERROR";
-$("message").textContent = err.message;
+$("message").textContent = err.message || "Unable to fetch market data.";
 $("message").classList.add("error");
 
 }finally{
@@ -445,25 +449,6 @@ busy = false;
 }
 
 }
-
-$("refresh").addEventListener("click",load);
-$("market").addEventListener("change",load);
-
-$("interval").addEventListener("change",()=>{
-if(timer) clearInterval(timer);
-timer = setInterval(load,Number($("interval").value));
-});
-
-document.querySelectorAll(".tab").forEach(btn=>{
-btn.addEventListener("click",()=>{
-document.querySelectorAll(".tab").forEach(x=>{
-x.classList.toggle("active",x===btn);
-});
-document.querySelectorAll(".panel").forEach(x=>{
-x.classList.toggle("active",x.id===btn.dataset.tab);
-});
-});
-});
 
 timer = setInterval(load,Number($("interval").value));
 load();
