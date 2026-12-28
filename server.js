@@ -972,7 +972,6 @@ app.get("/api/analysis", async (req, res) => {
   }
 });
 /* ================= PAGE 3 PREDICTION + TRAILING API =================
-   "/* PAGE ROUTE */".
    Uses existing helpers: getIndex, getQuote, getCandles, trend, rsi,
    atr, adx, marketStructure, getOiBuildup, getContracts,
    nearestExpiry, getOptionChain, normalizeSide.
