@@ -15,7 +15,7 @@ h3{font-size:14px;color:#35c9ff}
 .row{display:flex;gap:8px;flex-wrap:wrap}
 .stat{background:#17243a;padding:10px;border-radius:8px;flex:1;min-width:105px}
 .stat small{display:block;color:#9eafc7;font-size:11px}
-.stat b{display:block;margin-top:6px;font-size:15px;overflow-wrap:anywhere}
+.stat b{display:block;margin-top:6px;font-size:14px;overflow-wrap:anywhere}
 select,button{padding:10px;background:#17243a;color:white;border:1px solid #36506d;border-radius:7px}
 button{background:#087cba}
 button.active{background:#087cba;border-color:#35c9ff}
@@ -29,7 +29,6 @@ td:first-child,th:first-child{text-align:center}
 .green{color:#39e69a}
 .red{color:#ff6878}
 .muted{font-size:12px;color:#9eafc7;line-height:1.5}
-.status{color:#ffd166}
 .section-note{font-size:11px;color:#9eafc7;margin-top:8px}
 </style>
 </head>
@@ -68,13 +67,12 @@ td:first-child,th:first-child{text-align:center}
 
 <div class="card">
  <h2>OPTION CHAIN - ATM NEARBY STRIKES</h2>
- <div class="muted" id="chainInfo">Loading option chain...</div>
+ <div class="muted" id="chainInfo">Loading...</div>
  <div class="tablewrap">
   <table>
    <thead><tr>
     <th>CE OI</th><th>CE CHG OI</th><th>CE VOL</th>
-    <th>STRIKE</th>
-    <th>PE VOL</th><th>PE CHG OI</th><th>PE OI</th>
+    <th>STRIKE</th><th>PE VOL</th><th>PE CHG OI</th><th>PE OI</th>
    </tr></thead>
    <tbody id="chainRows"><tr><td colspan="7">Loading...</td></tr></tbody>
   </table>
@@ -83,7 +81,7 @@ td:first-child,th:first-child{text-align:center}
 </div>
 
 <div class="card">
- <h2>TOTAL CE / PE</h2>
+ <h2>TOTAL CE / PE - NEARBY STRIKES</h2>
  <div class="row">
   <div class="stat"><small>TOTAL CE OI</small><b id="ceoi">--</b></div>
   <div class="stat"><small>TOTAL PE OI</small><b id="peoi">--</b></div>
@@ -106,6 +104,15 @@ td:first-child,th:first-child{text-align:center}
   <div class="stat"><small>NEARBY PCR</small><b id="pcr">--</b></div>
   <div class="stat"><small>MAX PAIN</small><b id="maxpain">--</b></div>
  </div>
+ <div class="section-note">Full expiry OI and volume are separate from nearby strike totals.</div>
+ <div class="row">
+  <div class="stat"><small>FULL EXPIRY CE OI</small><b id="fullCE">--</b></div>
+  <div class="stat"><small>FULL EXPIRY PE OI</small><b id="fullPE">--</b></div>
+ </div>
+ <div class="row">
+  <div class="stat"><small>FULL EXPIRY PCR</small><b id="fullPCR">--</b></div>
+  <div class="stat"><small>FULL EXPIRY VOLUME</small><b id="fullVol">--</b></div>
+ </div>
 </div>
 
 <div class="card">
@@ -113,7 +120,7 @@ td:first-child,th:first-child{text-align:center}
  <div class="tablewrap">
   <table>
    <thead><tr><th>STRIKE</th><th>LTP</th><th>OI</th><th>CHANGE OI</th><th>VOLUME</th></tr></thead>
-   <tbody id="itmCE"><tr><td colspan="5">Loading...</td></tr></tbody>
+   <tbody id="itmCE"></tbody>
    <tfoot id="totalCE"></tfoot>
   </table>
  </div>
@@ -124,7 +131,7 @@ td:first-child,th:first-child{text-align:center}
  <div class="tablewrap">
   <table>
    <thead><tr><th>STRIKE</th><th>LTP</th><th>OI</th><th>CHANGE OI</th><th>VOLUME</th></tr></thead>
-   <tbody id="itmPE"><tr><td colspan="5">Loading...</td></tr></tbody>
+   <tbody id="itmPE"></tbody>
    <tfoot id="totalPE"></tfoot>
   </table>
  </div>
@@ -144,7 +151,7 @@ td:first-child,th:first-child{text-align:center}
   <div class="stat"><small>SHORT COVERING</small><b id="shortCover">--</b></div>
   <div class="stat"><small>LONG UNWINDING</small><b id="longUnwind">--</b></div>
  </div>
- <div class="section-note" id="oiNote">OI classification based on option premium and OI change.</div>
+ <div class="section-note" id="oiNote">Classification based on option premium and OI change.</div>
 </div>
 
 <div class="card">
@@ -172,7 +179,7 @@ td:first-child,th:first-child{text-align:center}
   <div class="stat"><small>15 MIN TREND</small><b id="t15">--</b></div>
  </div>
  <div class="row">
-  <div class="stat"><small>EMA 20 / 50</small><b id="ema">--</b></div>
+  <div class="stat"><small>1M EMA 20 / 50</small><b id="ema">--</b></div>
   <div class="stat"><small>ADX</small><b id="adx">--</b></div>
   <div class="stat"><small>RSI</small><b id="rsi">--</b></div>
  </div>
@@ -186,8 +193,8 @@ td:first-child,th:first-child{text-align:center}
 <div class="card">
  <h2>MARKET STRUCTURE</h2>
  <div class="row">
-  <div class="stat"><small>CURRENT TREND</small><b id="marketTrend">WAITING FOR DATA</b></div>
-  <div class="stat"><small>STRUCTURE CONTINUATION</small><b id="continuation">--</b></div>
+  <div class="stat"><small>CURRENT TREND</small><b id="marketTrend">WAITING</b></div>
+  <div class="stat"><small>STRUCTURE STATUS</small><b id="continuation">--</b></div>
  </div>
  <div class="row">
   <div class="stat"><small>1 HOUR STRUCTURE</small><b id="s1h">--</b></div>
@@ -199,14 +206,14 @@ td:first-child,th:first-child{text-align:center}
   <div class="stat"><small>CHoCH</small><b id="choch">--</b></div>
  </div>
  <div class="row">
-  <div class="stat"><small>SWING HIGH / HH</small><b id="swingHigh">--</b></div>
-  <div class="stat"><small>SWING LOW / HL</small><b id="swingLow">--</b></div>
+  <div class="stat"><small>SWING HIGH</small><b id="swingHigh">--</b></div>
+  <div class="stat"><small>SWING LOW</small><b id="swingLow">--</b></div>
  </div>
  <div class="row">
   <div class="stat"><small>SUPPORT</small><b id="support">--</b></div>
   <div class="stat"><small>RESISTANCE</small><b id="resistance">--</b></div>
  </div>
- <div class="section-note">Basic candle-based breakout structure. Not a full institutional SMC engine.</div>
+ <div class="section-note">Current backend uses basic candle breakout structure, not full institutional SMC.</div>
 </div>
 
 <div class="card">
@@ -217,10 +224,10 @@ td:first-child,th:first-child{text-align:center}
   <div class="stat"><small>1H DIRECTION</small><b id="hourDirection">--</b></div>
  </div>
  <div class="row">
-  <div class="stat"><small>BUYING PRESSURE</small><b id="buyPressure">--</b></div>
-  <div class="stat"><small>SELLING PRESSURE</small><b id="sellPressure">--</b></div>
+  <div class="stat"><small>BUYING PRESSURE</small><b id="buyPressure">NOT AVAILABLE</b></div>
+  <div class="stat"><small>SELLING PRESSURE</small><b id="sellPressure">NOT AVAILABLE</b></div>
  </div>
- <div class="section-note">If index candle volume is unavailable, volume pressure will not be fabricated.</div>
+ <div class="section-note">Index candle volume pressure is not available from current API.</div>
 </div>
 
 <div class="card">
@@ -236,7 +243,7 @@ td:first-child,th:first-child{text-align:center}
   <div class="stat"><small>TARGET 2</small><b id="target2">--</b></div>
  </div>
  <div class="muted" id="signalReason">Waiting for complete signal data.</div>
- <div class="section-note">Entry, SL and targets are index points, not option premium.</div>
+ <div class="section-note">No automatic order placement. Trade plan is index-based.</div>
 </div>
 
 <div class="card">
@@ -250,19 +257,20 @@ td:first-child,th:first-child{text-align:center}
   <div class="stat"><small>SELECTED MODE</small><b id="modeName">NORMAL</b></div>
   <div class="stat"><small>10 SEC CONFIRMATION</small><b id="tenSec">NOT CONNECTED</b></div>
  </div>
- <div class="section-note">10-second tick confirmation requires WebSocket. No automatic order placement.</div>
+ <div class="section-note">10-second confirmation requires WebSocket tick feed.</div>
 </div>
 
 <div class="muted" style="text-align:center;padding:12px">
- RUSHI NIFTY LIVE PRO
- <br>Auto Refresh Dashboard
- <br><span id="footerTime">Waiting...</span>
+ RUSHI NIFTY LIVE PRO<br>
+ Auto Refresh Dashboard<br>
+ <span id="footerTime">Waiting...</span>
 </div>
 
 <script>
 const $=id=>document.getElementById(id);
 const n=v=>Number(v)||0;
-const fmt=v=>v===null||v===undefined?"--":n(v).toLocaleString("en-IN",{maximumFractionDigits:2});
+const fmt=v=>v===null||v===undefined||v===""?"--":Number(v).toLocaleString("en-IN",{maximumFractionDigits:2});
+
 let currentMode="normal";
 let lastChain=null;
 let loadingChain=false;
@@ -270,56 +278,35 @@ let loadingAnalysis=false;
 
 function put(id,value){
  const el=$(id);
- if(!el)return;
- el.textContent=value===undefined||value===null||value===""?"--":value;
+ if(el)el.textContent=value===undefined||value===null||value===""?"--":value;
 }
 
 function side(row,name){
- const x=row?.[name]||{};
- const m=x.market_data||x.marketData||x;
-
- function pick(keys){
-  for(const obj of [m,x]){
-   for(const key of keys){
-    if(obj && obj[key]!==undefined && obj[key]!==null)return obj[key];
-   }
-  }
- }
-
- const oi=pick(["oi","open_interest","openInterest"]);
- const change=pick(["oiChange","changeOI","change_oi","oi_change"]);
- const prev=pick(["prevOI","prev_oi","prevOi"]);
+ const x=row?.[name==="call"?"call_options":"put_options"]||{};
+ const m=x.market_data||{};
+ const oi=n(m.oi);
+ const prev=Number(m.prev_oi);
 
  return {
-  oi:n(oi),
-  chg:change!==undefined?n(change):
-   prev!==undefined&&oi!==undefined?n(oi)-n(prev):0,
-  vol:n(pick(["volume","vol"])),
-  ltp:n(pick(["ltp","last_price","lastPrice"])),
-  bid:n(pick(["bidQty","bid_qty","total_buy_qty","buy_qty"])),
-  ask:n(pick(["askQty","ask_qty","total_sell_qty","sell_qty"]))
+  oi,
+  chg:Number.isFinite(prev)?oi-prev:n(m.change_oi),
+  vol:n(m.volume),
+  ltp:n(m.ltp),
+  bid:n(m.bid_qty),
+  ask:n(m.ask_qty)
  };
 }
 
-function field(obj,keys){
- for(const k of keys){
-  const v=k.split(".").reduce((a,b)=>a?.[b],obj);
-  if(v!==undefined&&v!==null)return v;
- }
- return undefined;
-}
-
 function showTrend(v){
- if(v===undefined||v===null)return "WAITING FOR DATA";
- return String(v).toUpperCase();
+ return v?.trend ? String(v.trend).toUpperCase() : "WAITING FOR DATA";
 }
 
 function renderITM(rows,spot){
- const calls=rows.filter(r=>n(r.strike)<spot)
-  .sort((a,b)=>n(b.strike)-n(a.strike)).slice(0,5);
+ const calls=rows.filter(r=>n(r.strike_price)<spot)
+  .sort((a,b)=>n(b.strike_price)-n(a.strike_price)).slice(0,5);
 
- const puts=rows.filter(r=>n(r.strike)>spot)
-  .sort((a,b)=>n(a.strike)-n(b.strike)).slice(0,5);
+ const puts=rows.filter(r=>n(r.strike_price)>spot)
+  .sort((a,b)=>n(a.strike_price)-n(b.strike_price)).slice(0,5);
 
  function draw(list,name,bodyId,totalId){
   let sum={oi:0,chg:0,vol:0};
@@ -332,7 +319,7 @@ function renderITM(rows,spot){
    sum.vol+=d.vol;
 
    html+=`<tr>
-    <td class="yellow">${fmt(r.strike)}</td>
+    <td class="yellow">${fmt(r.strike_price)}</td>
     <td>${fmt(d.ltp)}</td>
     <td>${fmt(d.oi)}</td>
     <td>${fmt(d.chg)}</td>
@@ -391,6 +378,29 @@ async function loadExpiries(){
  }
 }
 
+function showOI(oi){
+ if(!oi)return;
+
+ const ce=oi.CE||{};
+ const pe=oi.PE||{};
+
+ function summary(x){
+  return "Long "+(x.longBuildup??0)+
+   " | Short "+(x.shortBuildup??0)+
+   " | Cover "+(x.shortCovering??0)+
+   " | Unwind "+(x.longUnwinding??0)+
+   " | Wait "+(x.waiting??0);
+ }
+
+ put("ceBuild",summary(ce));
+ put("peBuild",summary(pe));
+ put("longBuild","CE "+(ce.longBuildup??0)+" | PE "+(pe.longBuildup??0));
+ put("shortBuild","CE "+(ce.shortBuildup??0)+" | PE "+(pe.shortBuildup??0));
+ put("shortCover","CE "+(ce.shortCovering??0)+" | PE "+(pe.shortCovering??0));
+ put("longUnwind","CE "+(ce.longUnwinding??0)+" | PE "+(pe.longUnwinding??0));
+ put("oiNote","CE and PE contract classifications from option chain.");
+}
+
 async function loadChain(){
  if(loadingChain)return;
  loadingChain=true;
@@ -408,14 +418,25 @@ async function loadChain(){
   if(!r.ok)throw Error(d.message||"Option chain unavailable");
 
   lastChain=d;
-  const rows=(d.rows||[]).slice().sort((a,b)=>n(a.strike)-n(b.strike));
+
+  const rows=(d.chain||[]).slice()
+   .sort((a,b)=>n(a.strike_price)-n(b.strike_price));
+
   const spot=n(d.spot);
 
+  if(!rows.length){
+   $("chainRows").innerHTML='<tr><td colspan="7">No strikes available</td></tr>';
+   put("chainInfo","No option chain rows received");
+   return;
+  }
+
   renderITM(rows,spot);
+  showOI(d.oiBuildup);
 
   let ai=0,min=Infinity;
+
   rows.forEach((x,i)=>{
-   const diff=Math.abs(n(x.strike)-spot);
+   const diff=Math.abs(n(x.strike_price)-spot);
    if(diff<min){min=diff;ai=i;}
   });
 
@@ -438,7 +459,7 @@ async function loadChain(){
     <td>${fmt(c.oi)}</td>
     <td>${fmt(c.chg)}</td>
     <td>${fmt(c.vol)}</td>
-    <td class="yellow">${fmt(row.strike)}</td>
+    <td class="yellow">${fmt(row.strike_price)}</td>
     <td>${fmt(p.vol)}</td>
     <td>${fmt(p.chg)}</td>
     <td>${fmt(p.oi)}</td>
@@ -465,6 +486,7 @@ async function loadChain(){
   put("peask",fmt(pe.ask));
 
   const pcr=ce.oi?pe.oi/ce.oi:null;
+
   put("pcr",pcr===null?"--":pcr.toFixed(2));
   put("overviewPCR",pcr===null?"--":pcr.toFixed(2));
   put("maxpain",fmt(d.maxPain));
@@ -473,7 +495,14 @@ async function loadChain(){
   put("activity",ce.vol>pe.vol?"CE HIGHER":pe.vol>ce.vol?"PE HIGHER":"BALANCED");
   put("bias",pcr===null?"WAIT":pcr>1?"PUT OI HIGHER":pcr<1?"CALL OI HIGHER":"BALANCED");
 
-  put("chainInfo",d.index+" | Expiry: "+d.expiry+" | Spot: "+fmt(spot)+" | "+nearby.length+" strikes");
+  put("fullCE",fmt(d.callOI));
+  put("fullPE",fmt(d.putOI));
+  put("fullPCR",d.pcr==null?"--":Number(d.pcr).toFixed(2));
+  put("fullVol",fmt(d.totalVolume));
+
+  put("chainInfo",d.index+" | Expiry: "+d.expiry+
+   " | Spot: "+fmt(spot)+" | "+nearby.length+" strikes");
+
   put("connection","CONNECTED");
 
  }catch(e){
@@ -487,33 +516,17 @@ async function loadChain(){
 function showStructure(d){
  const s=d.marketStructure||{};
 
- put("marketTrend",s.trend);
- put("continuation",s.continuation);
- put("s1h",s["1h"]);
- put("s15",s["15m"]);
- put("s5",s["5m"]);
- put("bos",s.bos);
- put("choch",s.choch);
+ put("marketTrend",s.structure||"WAITING");
+ put("continuation",s.status||"--");
+ put("s1h","NOT AVAILABLE");
+ put("s15","NOT AVAILABLE");
+ put("s5","NOT AVAILABLE");
+ put("bos",s.event||"NONE");
+ put("choch","NOT AVAILABLE");
  put("swingHigh",fmt(s.swingHigh));
  put("swingLow",fmt(s.swingLow));
  put("support",fmt(s.support));
  put("resistance",fmt(s.resistance));
-}
-
-function showOI(oi){
- if(!oi){
-  put("ceBuild","WAITING");
-  put("peBuild","WAITING");
-  return;
- }
-
- put("ceBuild",oi.CE||"WAITING");
- put("peBuild",oi.PE||"WAITING");
- put("longBuild",oi.longBuildup??"--");
- put("shortBuild",oi.shortBuildup??"--");
- put("shortCover",oi.shortCovering??"--");
- put("longUnwind",oi.longUnwinding??"--");
- put("oiNote",oi.note||("Expiry: "+(oi.expiry||"--")+" | "+(oi.contractsAnalyzed||0)+" classifications"));
 }
 
 async function loadAnalysis(){
@@ -526,64 +539,55 @@ async function loadAnalysis(){
   if(!r.ok)throw Error(d.message||"Analysis unavailable");
 
   const t=d.trends||{};
-  put("t1",showTrend(t["1m"]));
-  put("t5",showTrend(t["5m"]));
-  put("t15",showTrend(t["15m"]));
+  const one=t["1m"]||{};
+  const five=t["5m"]||{};
+  const fifteen=t["15m"]||{};
 
-  const ind=d.indicators||{};
-  put("ema",ind.ema20===null||ind.ema50===null
-   ?"WAITING FOR 50 CANDLES"
-   :fmt(ind.ema20)+" / "+fmt(ind.ema50));
+  put("t1",showTrend(one));
+  put("t5",showTrend(five));
+  put("t15",showTrend(fifteen));
 
-  put("adx",ind.adx===null?"WAITING FOR DATA":fmt(ind.adx));
-  put("rsi",ind.rsi===null?"WAITING FOR DATA":fmt(ind.rsi));
-  put("atr",ind.atr===null?"WAITING FOR DATA":fmt(ind.atr));
+  put("ema",fmt(one.ema20)+" / "+fmt(one.ema50));
+  put("adx",fmt(one.adx));
+  put("rsi",fmt(one.rsi));
+  put("atr",fmt(one.atr));
 
-  put("adxStrength",ind.adx===null?"WAITING":
-   ind.adx>=25?"STRONG TREND":"WEAK TREND");
+  put("adxStrength",one.adx==null?"WAITING":
+   one.adx>=25?"STRONG TREND":"WEAK TREND");
 
   put("candleInfo",
-   "1m: "+(d.candlesAvailable||0)+
-   " | 5m: "+(d.candles5mAvailable||0)+
-   " | 15m: "+(d.candles15mAvailable||0)
-  );
+   "1m: "+(one.candles||0)+
+   " | 5m: "+(five.candles||0)+
+   " | 15m: "+(fifteen.candles||0));
 
   showStructure(d);
-  showOI(d.oiBuildup);
 
   const h=d.lastHour||{};
   put("hourHigh",fmt(h.high));
   put("hourLow",fmt(h.low));
-  put("hourDirection",h.direction);
-  put("buyPressure",h.buyPressure);
-  put("sellPressure",h.sellPressure);
+  put("hourDirection",h.direction||"WAITING");
+  put("buyPressure","NOT AVAILABLE");
+  put("sellPressure","NOT AVAILABLE");
 
-  const plan=d;
-  put("tradeBias",plan.bias);
-  put("signal",plan.signal);
+  const plan=d.tradePlan||{};
+
+  put("tradeBias",plan.signal||"WAIT");
+  put("signal",plan.signal||"WAIT");
   put("entry",fmt(plan.entry));
   put("sl",fmt(plan.sl));
-  put("target1",fmt(plan.t1));
-  put("target2",fmt(plan.t2));
-  put("signalReason",plan.reason);
+  put("target1",fmt(plan.target1));
+  put("target2",fmt(plan.target2));
+  put("signalReason",plan.reason||"Waiting for signal");
 
-  const depth=d.depth||{};
-  put("buyQty",depth.totalBuyQty===null?"NOT CONNECTED":fmt(depth.totalBuyQty));
-  put("sellQty",depth.totalSellQty===null?"NOT CONNECTED":fmt(depth.totalSellQty));
-  put("imbalance",depth.imbalance||"NOT CONNECTED");
-  put("depthNote",depth.note||"Full depth unavailable.");
+  put("buyQty","NOT CONNECTED");
+  put("sellQty","NOT CONNECTED");
+  put("imbalance","NOT CONNECTED");
+  put("depthNote","Full depth WebSocket not connected.");
 
-  if(Array.isArray(depth.levels)&&depth.levels.length){
-   $("depthRows").innerHTML=depth.levels.slice(0,5).map((x,i)=>`<tr>
-    <td>${i+1}</td><td>${fmt(x.bidPrice)}</td>
-    <td>${fmt(x.bidQty)}</td><td>${fmt(x.askPrice)}</td>
-    <td>${fmt(x.askQty)}</td>
-   </tr>`).join("");
-  }else{
-   $("depthRows").innerHTML='<tr><td colspan="5">Full depth feed not connected</td></tr>';
-  }
+  $("depthRows").innerHTML=
+   '<tr><td colspan="5">Full depth feed not connected</td></tr>';
 
-  put("tenSec",d.scalper?.tenSecondConfirmation||"NOT CONNECTED");
+  put("tenSec",d.dataInfo?.scalper10s||"NOT CONNECTED");
 
  }catch(e){
   put("signal","WAIT");
@@ -605,7 +609,12 @@ function setMode(mode){
 }
 
 async function refreshAll(){
- await Promise.all([loadQuote(),loadChain(),loadAnalysis()]);
+ await Promise.all([
+  loadQuote(),
+  loadChain(),
+  loadAnalysis()
+ ]);
+
  const time=new Date().toLocaleTimeString();
  put("lastUpdate","Last update: "+time);
  put("footerTime","Updated: "+time);
