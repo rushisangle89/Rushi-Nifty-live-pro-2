@@ -3,69 +3,77 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>RUSHI NIFTY LIVE PRO - PAGE 2</title>
 
 <style>
 *{box-sizing:border-box}
 body{
- margin:0;padding:12px;
- background:#080d18;color:#e8edf7;
+ margin:0;padding:12px;background:#080d18;color:#e8edf7;
  font-family:Arial,sans-serif
 }
 header{
- display:flex;justify-content:space-between;
- align-items:center;flex-wrap:wrap;gap:10px;
- margin-bottom:14px
+ display:flex;justify-content:space-between;align-items:center;
+ flex-wrap:wrap;gap:10px;margin-bottom:14px
 }
-h2{margin:0;color:#36d6a3;font-size:20px}
+h1{font-size:21px;margin:0;color:#fff}
 button,select{
- background:#17243a;color:white;border:1px solid #34445e;
- padding:10px;border-radius:7px
+ background:#17243a;color:#fff;border:1px solid #344968;
+ padding:10px 14px;border-radius:8px;font-weight:bold
 }
-.panel{
- background:#111c2e;border:1px solid #263750;
+button{cursor:pointer;background:#1765d1}
+.nav{display:flex;gap:8px}
+.card{
+ background:#111c2e;border:1px solid #263955;
  border-radius:12px;padding:12px;margin-bottom:12px;
  min-width:0
 }
+.section-title{font-size:14px;font-weight:bold;margin-bottom:12px;color:#9fc5ff}
 .grid{
- display:grid;grid-template-columns:1fr 1fr;
- gap:12px;align-items:stretch
-}
-.chartBox{height:440px;overflow:hidden}
-.chartBox iframe{width:100%;height:100%;border:0}
-.optionBox{overflow-x:auto}
-table{width:100%;border-collapse:collapse;font-size:12px}
-th,td{
- padding:9px 6px;text-align:right;
- border-bottom:1px solid #283750;white-space:nowrap
-}
-th{color:#9eb3d1;background:#17243a}
-td:first-child,th:first-child{text-align:center}
-.ce{color:#35d69d}
-.pe{color:#ff657b}
-.atm{background:#263d5a;font-weight:bold}
-.value{font-size:22px;font-weight:bold;margin-top:7px}
-.muted{color:#91a2bd;font-size:12px}
-.cards{
- display:grid;grid-template-columns:repeat(4,1fr);
- gap:10px
+ display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px
 }
 .metric{
- background:#17243a;border-radius:9px;padding:12px;
+ background:#0a1424;border-radius:8px;padding:10px;
  min-width:0
 }
-.metric b{display:block;margin-top:7px;font-size:17px}
-.green{color:#32d69b}
-.red{color:#ff657b}
+.metric small{display:block;color:#8fa2bd;font-size:11px}
+.metric strong{display:block;font-size:17px;margin-top:6px;overflow-wrap:anywhere}
+.green{color:#20d58a!important}
+.red{color:#ff626e!important}
+.neutral{color:#e8edf7!important}
 .yellow{color:#ffd166}
-.sectionTitle{font-weight:bold;margin-bottom:10px;color:#60b9ff}
-#status{font-size:12px;color:#35d69d}
-#message{color:#ffbd69;font-size:12px;margin-top:8px}
-@media(max-width:800px){
- .grid{grid-template-columns:1fr}
- .chartBox{height:350px}
- .cards{grid-template-columns:repeat(2,1fr)}
+.controls{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.controls select{flex:1;min-width:120px}
+.table-wrap{overflow-x:auto}
+table{
+ width:100%;border-collapse:collapse;min-width:650px;
+ font-size:12px;text-align:center
+}
+th{
+ background:#1b2c46;color:#bcd4f7;padding:10px 5px;
+ position:sticky;top:0
+}
+td{padding:9px 5px;border-bottom:1px solid #26364c}
+tr:nth-child(even){background:#0d192a}
+.total-row{background:#263b59!important;font-weight:bold;color:#fff}
+.ce{color:#20d58a}
+.pe{color:#ff626e}
+#chart{height:390px;width:100%;overflow:hidden}
+.status{font-size:12px;color:#9aabc3;margin-top:8px}
+.analysis-grid{
+ display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px
+}
+.analysis-item{
+ background:#0a1424;padding:10px;border-radius:8px
+}
+.analysis-item small{display:block;color:#8fa2bd;font-size:11px}
+.analysis-item strong{display:block;margin-top:5px;font-size:15px}
+@media(max-width:600px){
+ body{padding:8px}
+ h1{font-size:17px}
+ .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .analysis-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #chart{height:330px}
 }
 </style>
 </head>
@@ -74,478 +82,373 @@ td:first-child,th:first-child{text-align:center}
 
 <header>
  <div>
-  <h2>RUSHI NIFTY LIVE PRO</h2>
-  <div class="muted">PAGE 2 • LIVE CHART + OPTION CHAIN</div>
+  <h1>RUSHI NIFTY LIVE PRO</h1>
+  <div class="status">LIVE MARKET • PAGE 2</div>
  </div>
- <div>
+ <div class="nav">
   <button onclick="location.href='/'">PAGE 1</button>
+  <button onclick="refreshAll()">REFRESH</button>
  </div>
 </header>
 
-<div class="panel">
- <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
-  <select id="index">
+<div class="card">
+ <div class="controls">
+  <select id="indexSelect" onchange="changeIndex()">
    <option value="nifty">NIFTY 50</option>
    <option value="banknifty">BANK NIFTY</option>
    <option value="sensex">SENSEX</option>
   </select>
-
-  <select id="expiry">
-   <option value="">Loading expiry...</option>
+  <select id="expirySelect" onchange="loadChain()">
+   <option value="">Loading Expiry...</option>
   </select>
-
-  <button onclick="refreshAll()">REFRESH</button>
-  <span id="status">CONNECTING...</span>
  </div>
- <div class="value" id="spot">--</div>
- <div class="muted" id="change">Waiting for live data...</div>
- <div id="message"></div>
+
+ <div class="grid">
+  <div class="metric">
+   <small>INDEX SPOT</small>
+   <strong id="spot">--</strong>
+  </div>
+  <div class="metric">
+   <small>MARKET BIAS</small>
+   <strong id="bias" class="neutral">--</strong>
+  </div>
+  <div class="metric">
+   <small>TRADE SIGNAL</small>
+   <strong id="signal" class="neutral">--</strong>
+  </div>
+  <div class="metric">
+   <small>OPTION PCR</small>
+   <strong id="pcr">--</strong>
+  </div>
+ </div>
+ <div class="status" id="connection">Connecting...</div>
 </div>
 
-<!-- CHART AND OPTION CHAIN SIDE BY SIDE -->
-<div class="grid">
+<div class="card">
+ <div class="section-title">LIVE TRADINGVIEW CHART</div>
+ <div id="chart"></div>
+</div>
 
- <div class="panel">
-  <div class="sectionTitle">LIVE MARKET CHART</div>
-  <div class="chartBox">
-   <iframe id="chart"
-    src="https://www.tradingview.com/widgetembed/?symbol=NSE%3ANIFTY&interval=1&theme=dark&style=1&locale=en&hide_top_toolbar=false&allow_symbol_change=true&save_image=false&calendar=false&hide_volume=false"
-    allowfullscreen>
-   </iframe>
+<div class="card">
+ <div class="section-title">MARKET TREND</div>
+ <div class="grid">
+  <div class="metric">
+   <small>1 MIN TREND</small>
+   <strong id="trend1" class="neutral">--</strong>
   </div>
-  <div class="muted">
-   TradingView chart. Chart data is provided by TradingView.
+  <div class="metric">
+   <small>5 MIN TREND</small>
+   <strong id="trend5" class="neutral">--</strong>
+  </div>
+  <div class="metric">
+   <small>15 MIN TREND</small>
+   <strong id="trend15" class="neutral">--</strong>
+  </div>
+  <div class="metric">
+   <small>OPTION DIRECTION</small>
+   <strong id="optionDirection" class="neutral">--</strong>
   </div>
  </div>
+</div>
 
- <div class="panel optionBox">
-  <div class="sectionTitle">LIVE OPTION CHAIN</div>
-  <div class="muted" id="chainInfo">Waiting for option chain...</div>
+<div class="card">
+ <div class="section-title">LIVE OPTION CHAIN • ATM 7 STRIKES</div>
+ <div class="table-wrap">
   <table>
    <thead>
     <tr>
      <th>CE OI</th>
-     <th>CE OI CHG</th>
-     <th>CE LTP</th>
+     <th>CE CHG OI</th>
+     <th>CE VOL</th>
      <th>STRIKE</th>
-     <th>PE LTP</th>
-     <th>PE OI CHG</th>
+     <th>PE VOL</th>
+     <th>PE CHG OI</th>
      <th>PE OI</th>
     </tr>
    </thead>
-   <tbody id="chainRows">
-    <tr><td colspan="7">Loading...</td></tr>
+   <tbody id="chainBody">
+    <tr><td colspan="7">Loading option chain...</td></tr>
    </tbody>
   </table>
-  <div class="muted" style="margin-top:8px">
-   ATM च्या जवळचे 7 strikes दाखवले आहेत.
-  </div>
  </div>
-
+ <div class="status" id="chainStatus">Waiting for option chain...</div>
 </div>
 
-<div class="panel">
- <div class="sectionTitle">LIVE MARKET ANALYSIS</div>
- <div class="cards">
-  <div class="metric">
-   <span class="muted">MARKET BIAS</span>
-   <b id="bias">--</b>
+<div class="card">
+ <div class="section-title">TECHNICAL ANALYSIS</div>
+ <div class="analysis-grid">
+  <div class="analysis-item">
+   <small>RSI</small><strong id="rsi">--</strong>
   </div>
-  <div class="metric">
-   <span class="muted">SIGNAL</span>
-   <b id="signal">--</b>
+  <div class="analysis-item">
+   <small>ADX</small><strong id="adx">--</strong>
   </div>
-  <div class="metric">
-   <span class="muted">OPTION PCR</span>
-   <b id="pcr">--</b>
+  <div class="analysis-item">
+   <small>ATR</small><strong id="atr">--</strong>
   </div>
-  <div class="metric">
-   <span class="muted">MAX PAIN</span>
-   <b id="maxPain">--</b>
+  <div class="analysis-item">
+   <small>SUPPORT</small><strong id="support">--</strong>
   </div>
- </div>
-</div>
-
-<div class="panel">
- <div class="sectionTitle">NEXT 1 MINUTE – ESTIMATED MOVE</div>
- <div class="cards">
-  <div class="metric">
-   <span class="muted">1 MIN TREND</span>
-   <b id="trend1">--</b>
+  <div class="analysis-item">
+   <small>RESISTANCE</small><strong id="resistance">--</strong>
   </div>
-  <div class="metric">
-   <span class="muted">5 MIN TREND</span>
-   <b id="trend5">--</b>
-  </div>
-  <div class="metric">
-   <span class="muted">15 MIN TREND</span>
-   <b id="trend15">--</b>
-  </div>
-  <div class="metric">
-   <span class="muted">1 MIN ATR</span>
-   <b id="atr">--</b>
-  </div>
- </div>
- <div class="metric" style="margin-top:10px">
-  <span class="muted">APPROXIMATE 1 MINUTE PRICE SCENARIO</span>
-  <b id="nextMove">--</b>
-  <div class="muted" id="moveNote">
-   Waiting for analysis...
+  <div class="analysis-item">
+   <small>MARKET STRUCTURE</small><strong id="structure">--</strong>
   </div>
  </div>
 </div>
 
-<div class="panel">
- <div class="sectionTitle">AUTOMATIC ITM / OTM OPTION ANALYSIS</div>
- <div class="muted" id="optionDirection">Direction: --</div>
- <div class="grid" style="margin-top:10px">
+<div class="card">
+ <div class="section-title">TRADE PLAN</div>
+ <div class="grid">
   <div class="metric">
-   <span class="green">ITM OPTION</span>
-   <b id="itmStrike">--</b>
-   <div class="muted" id="itmDetails">Waiting...</div>
-   <b id="itmEstimate">--</b>
-   <div class="muted">Estimated premium scenario</div>
+   <small>OPTION</small><strong id="tradeOption">--</strong>
   </div>
   <div class="metric">
-   <span class="yellow">OTM OPTION</span>
-   <b id="otmStrike">--</b>
-   <div class="muted" id="otmDetails">Waiting...</div>
-   <b id="otmEstimate">--</b>
-   <div class="muted">Estimated premium scenario</div>
+   <small>ENTRY</small><strong id="entry">--</strong>
+  </div>
+  <div class="metric">
+   <small>TARGET</small><strong id="target">--</strong>
+  </div>
+  <div class="metric">
+   <small>STOP LOSS</small><strong id="stopLoss">--</strong>
   </div>
  </div>
-</div>
-
-<div class="panel">
- <div class="sectionTitle">TECHNICAL STRUCTURE</div>
- <div class="cards">
-  <div class="metric">
-   <span class="muted">RSI</span><b id="rsi">--</b>
-  </div>
-  <div class="metric">
-   <span class="muted">ADX</span><b id="adx">--</b>
-  </div>
-  <div class="metric">
-   <span class="muted">SUPPORT</span><b id="support">--</b>
-  </div>
-  <div class="metric">
-   <span class="muted">RESISTANCE</span><b id="resistance">--</b>
-  </div>
- </div>
- <div class="metric" style="margin-top:10px">
-  <span class="muted">BOS / CHoCH / STRUCTURE</span>
-  <b id="structure">--</b>
-  <div class="muted" id="reason"></div>
- </div>
-</div>
-
-<div class="muted" style="text-align:center;padding:12px">
- Data refreshes automatically. Premium estimates use current option delta
- and estimated index movement; gamma and IV changes are not included.
- These are analytical estimates, not guaranteed predictions or trade orders.
 </div>
 
 <script>
-const $ = id => document.getElementById(id);
+let currentIndex="nifty";
+let currentExpiry="";
+let refreshTimer=null;
 
-let lastChain = null;
-let lastAnalysis = null;
-let lastQuote = null;
-let busy = false;
+const $=id=>document.getElementById(id);
 
-function num(v, digits=2){
- if(v===null || v===undefined || v==="") return "--";
+function number(v){
  const n=Number(v);
- return Number.isFinite(n) ? n.toFixed(digits) : "--";
+ return Number.isFinite(n)?n:0;
 }
-
 function fmt(v){
- if(v===null || v===undefined) return "--";
- return Number(v).toLocaleString("en-IN",{maximumFractionDigits:2});
+ return number(v).toLocaleString("en-IN",{maximumFractionDigits:2});
 }
-
-function trendText(v){
- if(!v) return "--";
- if(typeof v==="object") v=v.trend || v.direction;
- return String(v).toUpperCase();
+function setText(id,value){
+ $(id).textContent=value??"--";
 }
-
-function setColor(el,value){
- el.className="";
- const s=String(value||"").toUpperCase();
- if(s.includes("BULL") || s.includes("BUY CE")) el.classList.add("green");
- else if(s.includes("BEAR") || s.includes("BUY PE")) el.classList.add("red");
- else el.classList.add("yellow");
+function setColor(id,value){
+ const el=$(id);
+ if(!el)return;
+ const s=String(value??"").toUpperCase();
+ el.classList.remove("green","red","neutral");
+ if(s.includes("BEARISH")||s.includes("SELL")||s.includes("PUT")){
+  el.classList.add("red");
+ }else if(s.includes("BULLISH")||s.includes("BUY")||s.includes("CALL")){
+  el.classList.add("green");
+ }else{
+  el.classList.add("neutral");
+ }
 }
-
-async function api(url){
- const r=await fetch(url,{cache:"no-store"});
- if(!r.ok) throw new Error("API "+r.status);
- const j=await r.json();
- if(j.status==="error") throw new Error(j.message||"API error");
- return j;
-}
-
-function chartSymbol(index){
- const symbols={
-  nifty:"NSE:NIFTY",
-  banknifty:"NSE:BANKNIFTY",
-  sensex:"BSE:SENSEX"
+function getSide(row,type){
+ const obj=type==="call"?(row.call||row.CE||row.ce||{}):(row.put||row.PE||row.pe||{});
+ const md=obj.market_data||obj.marketData||obj;
+ return {
+  oi:number(md.oi??md.open_interest??md.openInterest),
+  change:number(md.oi_change??md.oiChange??md.change_oi??md.changeOi??md.change_in_oi),
+  volume:number(md.volume??md.traded_volume??md.tradedVolume)
  };
- return symbols[index]||"NSE:NIFTY";
 }
-
-function updateChart(){
- const symbol=encodeURIComponent(chartSymbol($("index").value));
- $("chart").src=
- "https://www.tradingview.com/widgetembed/?symbol="+symbol+
- "&interval=1&theme=dark&style=1&locale=en"+
- "&hide_top_toolbar=false&allow_symbol_change=true"+
- "&save_image=false&calendar=false&hide_volume=false";
+function getRows(data){
+ return data?.rows||data?.data?.rows||data?.data||[];
 }
-
+function chartSymbol(){
+ if(currentIndex==="banknifty")return "NSE:BANKNIFTY";
+ if(currentIndex==="sensex")return "BSE:SENSEX";
+ return "NSE:NIFTY";
+}
+function loadChart(){
+ const symbol=chartSymbol();
+ $("chart").innerHTML="";
+ const script=document.createElement("script");
+ script.src="https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js";
+ script.async=true;
+ script.innerHTML=JSON.stringify({
+  autosize:true,
+  symbol:symbol,
+  interval:"5",
+  timezone:"Asia/Kolkata",
+  theme:"dark",
+  style:"1",
+  locale:"en",
+  allow_symbol_change:true,
+  calendar:false,
+  support_host:"https://www.tradingview.com"
+ });
+ const wrap=document.createElement("div");
+ wrap.style.height="100%";
+ wrap.appendChild(script);
+ $("chart").appendChild(wrap);
+}
+async function api(url){
+ const response=await fetch(url);
+ if(!response.ok)throw new Error("API "+response.status);
+ return await response.json();
+}
+async function loadQuote(){
+ try{
+  const d=await api("/api/quote?index="+currentIndex);
+  const spot=d.spot??d.last_price??d.ltp??d.data?.spot;
+  setText("spot",fmt(spot));
+  $("connection").textContent="CONNECTED • "+new Date().toLocaleTimeString();
+ }catch(e){
+  $("connection").textContent="QUOTE ERROR: "+e.message;
+ }
+}
 async function loadExpiries(){
- const index=$("index").value;
- const data=await api("/api/expiries?index="+index);
- const list=data.expiries || data.data || [];
- const select=$("expiry");
- const old=select.value;
- select.innerHTML="";
- list.forEach(x=>{
-  const value=typeof x==="string"?x:(x.expiry||x.date||"");
-  if(!value)return;
-  const op=document.createElement("option");
-  op.value=value;op.textContent=value;
-  select.appendChild(op);
- });
- if(old && list.some(x=>(typeof x==="string"?x:(x.expiry||x.date))===old)){
-  select.value=old;
+ try{
+  const d=await api("/api/expiries?index="+currentIndex);
+  const list=d.expiries||d.data?.expiries||d.data||[];
+  const select=$("expirySelect");
+  select.innerHTML="";
+  list.forEach(item=>{
+   const value=typeof item==="string"?item:(item.expiry||item.date);
+   if(!value)return;
+   const option=document.createElement("option");
+   option.value=value;
+   option.textContent=value;
+   select.appendChild(option);
+  });
+  if(!list.length){
+   select.innerHTML='<option value="">Expiry unavailable</option>';
+  }
+  currentExpiry=select.value;
+  await loadChain();
+ }catch(e){
+  $("chainStatus").textContent="EXPIRY ERROR: "+e.message;
  }
- if(!select.value && list.length) select.selectedIndex=0;
 }
-
+async function loadChain(){
+ try{
+  currentExpiry=$("expirySelect").value||currentExpiry;
+  let url="/api/option-chain?index="+currentIndex;
+  if(currentExpiry)url+="&expiry="+encodeURIComponent(currentExpiry);
+  const d=await api(url);
+  renderChain(d);
+ }catch(e){
+  $("chainStatus").textContent="OPTION CHAIN ERROR: "+e.message;
+ }
+}
 function renderChain(data){
- const rows=data.rows||[];
- lastChain=data;
- $("chainInfo").textContent=
- "Expiry: "+(data.expiry||$("expiry").value)+
- " | Spot: "+fmt(data.spot);
-
- $("pcr").textContent=num(data.pcr,2);
- $("maxPain").textContent=fmt(data.maxPain);
-
- if(!rows.length){
-  $("chainRows").innerHTML=
-   '<tr><td colspan="7">Option chain data unavailable</td></tr>';
+ let rows=getRows(data);
+ if(!Array.isArray(rows)||!rows.length){
+  $("chainBody").innerHTML='<tr><td colspan="7">No option chain data</td></tr>';
   return;
  }
-
- const spot=Number(data.spot||lastQuote?.ltp||0);
- const sorted=[...rows].sort((a,b)=>Number(a.strike)-Number(b.strike));
+ rows=rows.slice().sort((a,b)=>number(a.strike_price??a.strike)-number(b.strike_price??b.strike));
+ const spot=number(data.spot??data.underlying_spot_price??$("spot").textContent.replace(/,/g,""));
  let atmIndex=0;
- sorted.forEach((r,i)=>{
-  if(Math.abs(Number(r.strike)-spot)<
-     Math.abs(Number(sorted[atmIndex].strike)-spot)) atmIndex=i;
+ let minDiff=Infinity;
+ rows.forEach((r,i)=>{
+  const strike=number(r.strike_price??r.strike);
+  const diff=Math.abs(strike-spot);
+  if(diff<minDiff){minDiff=diff;atmIndex=i;}
  });
- const start=Math.max(0,atmIndex-3);
- const selected=sorted.slice(start,start+7);
+ // Exactly 7 strikes around ATM where available
+ let start=Math.max(0,Math.min(rows.length-7,atmIndex-3));
+ const nearby=rows.slice(start,start+7);
 
- $("chainRows").innerHTML=selected.map(r=>{
-  const c=r.call||{};
-  const p=r.put||{};
-  const isATM=Math.abs(Number(r.strike)-spot)<
-    Math.abs(Number(selected[0]?.strike||0)-spot)*0.001+0.01;
-  return `<tr class="${isATM?'atm':''}">
-   <td class="ce">${fmt(c.oi)}</td>
-   <td class="ce">${fmt(c.oiChange)}</td>
-   <td class="ce">${num(c.ltp)}</td>
-   <td>${fmt(r.strike)}</td>
-   <td class="pe">${num(p.ltp)}</td>
-   <td class="pe">${fmt(p.oiChange)}</td>
-   <td class="pe">${fmt(p.oi)}</td>
+ let totalCE={oi:0,change:0,volume:0};
+ let totalPE={oi:0,change:0,volume:0};
+ let html="";
+
+ nearby.forEach(r=>{
+  const strike=number(r.strike_price??r.strike);
+  const ce=getSide(r,"call");
+  const pe=getSide(r,"put");
+
+  totalCE.oi+=ce.oi;
+  totalCE.change+=ce.change;
+  totalCE.volume+=ce.volume;
+  totalPE.oi+=pe.oi;
+  totalPE.change+=pe.change;
+  totalPE.volume+=pe.volume;
+
+  html+=`<tr>
+   <td class="ce">${fmt(ce.oi)}</td>
+   <td class="ce">${fmt(ce.change)}</td>
+   <td class="ce">${fmt(ce.volume)}</td>
+   <td><b>${fmt(strike)}</b></td>
+   <td class="pe">${fmt(pe.volume)}</td>
+   <td class="pe">${fmt(pe.change)}</td>
+   <td class="pe">${fmt(pe.oi)}</td>
   </tr>`;
- }).join("");
+ });
+ html+=`<tr class="total-row">
+  <td>${fmt(totalCE.oi)}</td>
+  <td>${fmt(totalCE.change)}</td>
+  <td>${fmt(totalCE.volume)}</td>
+  <td>TOTAL</td>
+  <td>${fmt(totalPE.volume)}</td>
+  <td>${fmt(totalPE.change)}</td>
+  <td>${fmt(totalPE.oi)}</td>
+ </tr>`;
+ $("chainBody").innerHTML=html;
+ $("chainStatus").textContent="Showing "+nearby.length+" strikes around ATM • TOTAL calculated from displayed strikes only";
 }
+async function loadAnalysis(){
+ try{
+  const a=await api("/api/analysis?index="+currentIndex);
+  const tech=a.technical||{};
+  const t1=tech["1m"]||{};
+  const t5=tech["5m"]||{};
+  const t15=tech["15m"]||{};
+  const signal=a.signal||"WAIT";
+  const bias=a.bias||a.marketBias||a.market_bias||"WAIT";
 
-function getTrend(a,tf){
- return trendText(a?.trends?.[tf] || a?.timeframes?.[tf]);
-}
+  setText("bias",bias);setColor("bias",bias);
+  setText("signal",signal);setColor("signal",signal);
+  setText("trend1",t1.trend||"--");setColor("trend1",t1.trend);
+  setText("trend5",t5.trend||"--");setColor("trend5",t5.trend);
+  setText("trend15",t15.trend||"--");setColor("trend15",t15.trend);
 
-function renderAnalysis(a){
- lastAnalysis=a;
+  const direction=a.optionDirection||a.option_direction||a.option||"--";
+  setText("optionDirection",typeof direction==="object"?(direction.type||direction.name||"--"):direction);
+  setColor("optionDirection",typeof direction==="object"?(direction.type||direction.name):direction);
 
- const bias=a.bias||"--";
- const signal=a.signal||"--";
- $("bias").textContent=bias;
- $("signal").textContent=signal;
- setColor($("bias"),bias);
- setColor($("signal"),signal);
+  setText("pcr",fmt(a.pcr??a.optionChain?.pcr??a.option_chain?.pcr));
+  setText("rsi",fmt(t1.rsi??a.rsi));
+  setText("adx",fmt(t1.adx??a.adx));
+  setText("atr",fmt(t1.atr??a.atr));
 
- const t1=getTrend(a,"1m");
- const t5=getTrend(a,"5m");
- const t15=getTrend(a,"15m");
+  const structure=a.structure||a.marketStructure||{};
+  setText("support",fmt(structure.support??a.support));
+  setText("resistance",fmt(structure.resistance??a.resistance));
+  setText("structure",structure.bias||structure.trend||structure.type||a.marketStructure||"--");
 
- $("trend1").textContent=t1;
- $("trend5").textContent=t5;
- $("trend15").textContent=t15;
-
- const ind=a.indicators||{};
- $("atr").textContent=num(ind.atr);
- $("rsi").textContent=num(ind.rsi);
- $("adx").textContent=num(ind.adx);
-
- const ms=a.marketStructure||{};
- $("support").textContent=fmt(ms.support);
- $("resistance").textContent=fmt(ms.resistance);
- $("structure").textContent=
-  (ms.trend||"--")+" | BOS: "+(ms.bos||"--")+
-  " | CHoCH: "+(ms.choch||"--");
- $("reason").textContent=a.reason||"";
-
- const spot=Number(a.ltp||lastQuote?.ltp||0);
- const atr=Number(ind.atr||0);
- const direction=
-  signal.includes("CE")?"BULLISH":
-  signal.includes("PE")?"BEARISH":
-  t1.includes("BULL")?"BULLISH":
-  t1.includes("BEAR")?"BEARISH":"WAIT";
-
- let low=spot,high=spot;
- const step=atr>0?atr*0.25:0;
- if(direction==="BULLISH") high=spot+step;
- else if(direction==="BEARISH") low=spot-step;
- else {low=spot-step;high=spot+step;}
-
- $("nextMove").textContent=
-  fmt(low)+" – "+fmt(high);
- $("moveNote").textContent=
-  direction+" scenario • Approximate ATR-based range, not a forecast.";
-
- renderSelectedOptions(direction,spot,low,high);
-}
-
-function renderSelectedOptions(direction,spot,low,high){
- if(!lastChain || !lastChain.rows) return;
-
- const side=direction==="BULLISH"?"call":
-            direction==="BEARISH"?"put":null;
-
- $("optionDirection").textContent=
-  "Direction: "+direction+
-  (side?" | Selected: "+side.toUpperCase():" | No aligned option signal");
-
- if(!side){
-  ["itmStrike","otmStrike","itmDetails","otmDetails",
-   "itmEstimate","otmEstimate"].forEach(id=>$(id).textContent="WAIT");
-  return;
- }
-
- const rows=lastChain.rows;
- const sorted=[...rows].sort((a,b)=>Number(a.strike)-Number(b.strike));
-
- let itm,otm;
- if(side==="call"){
-  itm=sorted.filter(r=>Number(r.strike)<spot).pop();
-  otm=sorted.find(r=>Number(r.strike)>spot);
- }else{
-  itm=sorted.find(r=>Number(r.strike)>spot);
-  otm=sorted.filter(r=>Number(r.strike)<spot).pop();
- }
-
- showOption("itm",itm,side,spot,low,high);
- showOption("otm",otm,side,spot,low,high);
-}
-
-function showOption(prefix,row,side,spot,low,high){
- if(!row){
-  $(prefix+"Strike").textContent="Not available";
-  $(prefix+"Details").textContent="Strike unavailable";
-  $(prefix+"Estimate").textContent="--";
-  return;
- }
-
- const o=row[side]||{};
- const premium=Number(o.ltp);
- const delta=Number(o.delta);
- $(prefix+"Strike").textContent=
-  fmt(row.strike)+" "+side.toUpperCase();
-
- $(prefix+"Details").textContent=
-  "LTP: "+num(premium)+" | OI: "+fmt(o.oi)+
-  " | OI Chg: "+fmt(o.oiChange)+
-  " | Delta: "+num(delta,3);
-
- if(Number.isFinite(premium) && Number.isFinite(delta)){
-  const p1=premium+delta*(low-spot);
-  const p2=premium+delta*(high-spot);
-  $(prefix+"Estimate").textContent=
-   num(Math.min(p1,p2))+" – "+num(Math.max(p1,p2));
- }else{
-  $(prefix+"Estimate").textContent="Delta unavailable";
+  const plan=a.premiumPlan||a.premium_plan||{};
+  setText("tradeOption",plan.option||a.option?.name||a.option||"--");
+  setText("entry",fmt(plan.entry));
+  setText("target",fmt(plan.target));
+  setText("stopLoss",fmt(plan.stopLoss??plan.stop_loss));
+ }catch(e){
+  $("connection").textContent="ANALYSIS ERROR: "+e.message;
  }
 }
-
 async function refreshAll(){
- if(busy)return;
- busy=true;
- try{
-  const index=$("index").value;
-  const expiry=$("expiry").value;
-
-  const results=await Promise.all([
-   api("/api/quote?index="+index),
-   api("/api/analysis?index="+index),
-   expiry?api("/api/option-chain?index="+index+
-    "&expiry="+encodeURIComponent(expiry)):Promise.resolve(null)
-  ]);
-
-  const quote=results[0];
-  const analysis=results[1];
-  const chain=results[2];
-
-  lastQuote=quote;
-  const spot=Number(quote.ltp||quote.spot||analysis.ltp||0);
-  $("spot").textContent=fmt(spot);
-  $("change").textContent=
-   "Change: "+num(quote.change)+" ("+
-   num(quote.changePercent)+"%)";
-
-  renderAnalysis(analysis);
-  if(chain)renderChain(chain);
-
-  $("status").textContent="CONNECTED • "+new Date().toLocaleTimeString();
-  $("message").textContent="";
- }catch(e){
-  $("status").textContent="API ERROR";
-  $("message").textContent=e.message+
-   " • Check server connection and API token.";
- }finally{
-  busy=false;
- }
+ await Promise.all([loadQuote(),loadAnalysis(),loadChain()]);
 }
-
-$("index").addEventListener("change",async()=>{
- updateChart();
- try{
-  await loadExpiries();
-  await refreshAll();
- }catch(e){
-  $("message").textContent=e.message;
- }
-});
-
-$("expiry").addEventListener("change",refreshAll);
-
+async function changeIndex(){
+ currentIndex=$("indexSelect").value;
+ loadChart();
+ await loadQuote();
+ await loadAnalysis();
+ await loadExpiries();
+}
 async function start(){
- try{
-  await loadExpiries();
-  await refreshAll();
- }catch(e){
-  $("message").textContent=e.message;
- }
- setInterval(refreshAll,5000);
+ loadChart();
+ await loadQuote();
+ await loadAnalysis();
+ await loadExpiries();
+ if(refreshTimer)clearInterval(refreshTimer);
+ refreshTimer=setInterval(refreshAll,5000);
 }
-
 start();
 </script>
 </body>
