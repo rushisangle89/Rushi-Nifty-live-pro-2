@@ -971,6 +971,183 @@ app.get("/api/analysis", async (req, res) => {
     });
   }
 });
+/* ================= PAGE 3 PREDICTION + TRAILING API =================
+   Paste this block immediately BEFORE the existing "/* PAGE ROUTE */".
+   Uses existing helpers: getIndex, getQuote, getCandles, trend, rsi,
+   atr, adx, marketStructure, getOiBuildup, getContracts,
+   nearestExpiry, getOptionChain, normalizeSide.
+   This is a transparent rule-based scoring engine, NOT a trained ML model.
+*/
+const predictionState = new Map();
+
+function clampScore(n) {
+  return Math.max(0, Math.min(100, Math.round(n)));
+}
+
+function scorePrediction(analysis, chain) {
+  const t1 = analysis.timeframes?.["1m"]?.trend;
+  const t5 = analysis.timeframes?.["5m"]?.trend;
+  const t15 = analysis.timeframes?.["15m"]?.trend;
+  const ind = analysis.indicators || {};
+  const oi = analysis.oiBuildup || {};
+  const total = chain?.total || {};
+  let up = 0, down = 0;
+  const reasons = [];
+
+  const add = (side, points, reason) => {
+    if (side === "UP") up += points;
+    if (side === "DOWN") down += points;
+    if (reason) reasons.push((side === "UP" ? "Bullish: " : "Bearish: ") + reason);
+  };
+
+  if (t1 === "BULLISH") add("UP", 18, "1-minute trend bullish");
+  else if (t1 === "BEARISH") add("DOWN", 18, "1-minute trend bearish");
+
+  if (t5 === "BULLISH") add("UP", 15, "5-minute trend bullish");
+  else if (t5 === "BEARISH") add("DOWN", 15, "5-minute trend bearish");
+
+  if (t15 === "BULLISH") add("UP", 8, "15-minute trend bullish");
+  else if (t15 === "BEARISH") add("DOWN", 8, "15-minute trend bearish");
+
+  if (Number.isFinite(ind.rsi)) {
+    if (ind.rsi >= 55 && ind.rsi <= 72) add("UP", 10, "RSI momentum supportive (" + ind.rsi.toFixed(1) + ")");
+    else if (ind.rsi <= 45 && ind.rsi >= 28) add("DOWN", 10, "RSI momentum negative (" + ind.rsi.toFixed(1) + ")");
+    else if (ind.rsi > 72) reasons.push("RSI elevated; avoid chasing upside");
+    else if (ind.rsi < 28) reasons.push("RSI depressed; avoid chasing downside");
+  }
+
+  const struct = analysis.marketStructure || {};
+  if (String(struct.bos).includes("BULLISH")) add("UP", 10, "bullish market-structure break");
+  if (String(struct.bos).includes("BEARISH")) add("DOWN", 10, "bearish market-structure break");
+  if (String(struct.choch).includes("BULLISH")) add("UP", 5, "bullish change of character");
+  if (String(struct.choch).includes("BEARISH")) add("DOWN", 5, "bearish change of character");
+
+  const ceOI = Number(total.callChangeOI || 0);
+  const peOI = Number(total.putChangeOI || 0);
+  if (ceOI < 0 && peOI > 0) add("UP", 12, "near-market aggregate CE OI falling while PE OI rising");
+  else if (ceOI > 0 && peOI < 0) add("DOWN", 12, "near-market aggregate PE OI falling while CE OI rising");
+
+  if (oi.CE === "SHORT COVERING" || oi.CE === "LONG BUILDUP") add("UP", 5, "CE option positioning supportive");
+  if (oi.PE === "SHORT COVERING" || oi.PE === "LONG BUILDUP") add("DOWN", 5, "PE option positioning supportive");
+
+  const gap = Math.abs(up - down);
+  const direction = gap < 12 ? "NEUTRAL" : up > down ? "BULLISH" : "BEARISH";
+  const score = clampScore(Math.max(up, down));
+  return {
+    direction,
+    upScore: clampScore(up),
+    downScore: clampScore(down),
+    score,
+    reasons,
+    summary: direction === "NEUTRAL"
+      ? "Signals are mixed or insufficient. Wait for stronger agreement."
+      : direction + " bias from currently available live price, technical and option-chain fields. This is a score, not a probability of profit."
+  };
+}
+
+function findAtmRow(rows, spot) {
+  if (!Array.isArray(rows) || !rows.length || !spot) return null;
+  return rows.reduce((best, row) =>
+    !best || Math.abs(Number(row.strike_price) - spot) < Math.abs(Number(best.strike_price) - spot) ? row : best, null);
+}
+
+app.get("/api/prediction", async (req, res) => {
+  try {
+    const index = getIndex(req.query.index);
+    const [quote, candles, oiBuildup, contracts] = await Promise.all([
+      getQuote(index), getCandles(index), getOiBuildup(index), getContracts(index)
+    ]);
+    const expiry = nearestExpiry(contracts);
+    if (!expiry) throw new Error("No upcoming option expiry found");
+    const rawChain = await getOptionChain(index, expiry);
+    const rows = rawChain || [];
+    const spot = Number(rows[0]?.underlying_spot_price || quote.ltp);
+    const chainRows = rows.slice().sort((a,b) => Number(a.strike_price)-Number(b.strike_price));
+    const atm = findAtmRow(chainRows, spot);
+    const ce = normalizeSide(atm?.call_options);
+    const pe = normalizeSide(atm?.put_options);
+
+    const c5 = aggregateCandles(candles, 5);
+    const c15 = aggregateCandles(candles, 15);
+    const t1 = trend(candles), t5 = trend(c5), t15 = trend(c15);
+    const indicators = { rsi: rsi(candles), atr: atr(candles), adx: adx(candles) };
+    const structure = marketStructure(candles);
+    const analysis = {
+      timeframes: {"1m":t1,"5m":t5,"15m":t15},
+      indicators, marketStructure: structure, oiBuildup
+    };
+    const prediction = scorePrediction(analysis, {total: {
+      callChangeOI: rows.reduce((s,r)=>s+(normalizeSide(r.call_options).oiChange || 0),0),
+      putChangeOI: rows.reduce((s,r)=>s+(normalizeSide(r.put_options).oiChange || 0),0)
+    }});
+
+    const earlySide = prediction.direction === "BULLISH" ? "BUY CE" :
+      prediction.direction === "BEARISH" ? "BUY PE" : "WAIT";
+    const fiveMinuteConfirmed = earlySide !== "WAIT" && t5.trend === (earlySide === "BUY CE" ? "BULLISH" : "BEARISH");
+    const atrValue = Number(indicators.atr);
+    const validATR = Number.isFinite(atrValue) && atrValue > 0;
+    const canSignal = earlySide !== "WAIT" && prediction.score >= 45 && validATR;
+    const signal = canSignal ? earlySide : "WAIT";
+    const distance = validATR ? Math.max(atrValue * 0.8, quote.ltp * 0.0005) : null;
+    const entry = signal === "WAIT" ? null : quote.ltp;
+    const initialSL = entry === null ? null : signal === "BUY CE" ? entry-distance : entry+distance;
+    const target1 = entry === null ? null : signal === "BUY CE" ? entry+distance : entry-distance;
+    const target2 = entry === null ? null : signal === "BUY CE" ? entry+distance*1.8 : entry-distance*1.8;
+
+    let state = predictionState.get(index) || { side: null, initialSL: null, activeSL: null, best: null, exitStatus: "NO ACTIVE SETUP" };
+    if (signal === "WAIT") {
+      if (!state.side) state = { side:null, initialSL:null, activeSL:null, best:null, exitStatus:"NO ACTIVE SETUP" };
+    } else if (state.side !== signal) {
+      state = { side:signal, initialSL, activeSL:initialSL, best:quote.ltp, exitStatus:"MONITORING" };
+    } else if (fiveMinuteConfirmed && distance) {
+      if (signal === "BUY CE") {
+        state.best = Math.max(Number(state.best || quote.ltp), quote.ltp);
+        state.activeSL = Math.max(Number(state.activeSL || initialSL), state.best-distance);
+        if (quote.ltp <= state.activeSL) state.exitStatus = "EXIT: TRAILING SL LEVEL REACHED";
+      } else {
+        state.best = Math.min(Number(state.best || quote.ltp), quote.ltp);
+        state.activeSL = Math.min(Number(state.activeSL || initialSL), state.best+distance);
+        if (quote.ltp >= state.activeSL) state.exitStatus = "EXIT: TRAILING SL LEVEL REACHED";
+      }
+    }
+    predictionState.set(index, state);
+
+    res.json({
+      status:"success", index:INDEXES[index].name, spot:quote.ltp,
+      prediction,
+      entry:{
+        signal,
+        reason: signal === "WAIT" ? "Prediction score/ATR not sufficient." :
+          (fiveMinuteConfirmed ? "1-minute early signal with 5-minute trend confirmation." : "1-minute early signal; 5-minute confirmation pending."),
+        fiveMinuteConfirmed
+      },
+      tradePlan:{
+        optionSide:signal,
+        strike:atm ? Number(atm.strike_price) : null,
+        cePremium:ce.ltp, pePremium:pe.ltp,
+        entry, stopLoss:initialSL, target1, target2,
+        note:signal === "WAIT" ? "No valid setup. Do not force a trade." :
+          "Entry/SL/targets shown here are INDEX points, not option premium. Use option premium and spread checks before any real order."
+      },
+      trailing:{
+        initialSL:state.initialSL, activeSL:state.activeSL,
+        mode:state.side && fiveMinuteConfirmed ? "5M CONFIRMED - TRAILING" : state.side ? "INITIAL SL - WAITING 5M" : "INACTIVE",
+        exitStatus:state.exitStatus,
+        note:"Alert calculation only. No broker order is placed or modified. State is in server memory."
+      },
+      dataQuality:{
+        candleCount:candles.length, fiveMinuteCandleCount:c5.length,
+        fifteenMinuteCandleCount:c15.length,
+        tenSecondFeed:"NOT CONNECTED",
+        modelType:"RULE-BASED DATA SCORE; NOT A TRAINED MACHINE-LEARNING MODEL"
+      }
+    });
+  } catch (e) {
+    res.status(500).json({status:"error",message:e.message});
+  }
+});
+/* ================= END PAGE 3 PREDICTION API ================= */
+
 
 /* PAGE ROUTE */
 app.get("*", (req, res) => {
