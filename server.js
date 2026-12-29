@@ -1318,6 +1318,18 @@ async function startMarketDataFeed() {
                 ltp: ltpc.ltp,
                 timestamp: Date.now()
               };
+              if (!liveTickHistory[key]) {
+  liveTickHistory[key] = [];
+}
+
+liveTickHistory[key].push({
+  ltp: Number(ltpc.ltp),
+  timestamp: Date.now()
+});
+
+if (liveTickHistory[key].length > 500) {
+  liveTickHistory[key].shift();
+}
             }
           }
         }
