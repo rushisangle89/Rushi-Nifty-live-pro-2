@@ -1253,6 +1253,7 @@ app.get("*", (req, res) => {
 let marketSocket = null;
 let marketFeedStatus = "DISCONNECTED";
 let liveMarketData = {};
+let liveTickHistory = {};
 let feedProto = null;
 
 async function startMarketDataFeed() {
