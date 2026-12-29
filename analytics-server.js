@@ -42,6 +42,9 @@ function getDurationMinutes(start, end) {
 
   return Number((diff / 60000).toFixed(1));
 }
+function createSignalId(index, timestamp) {
+  return `${index}_${new Date(timestamp).getTime()}`;
+}
 const HISTORY = [];
 const MAX_HISTORY = 100;
 
