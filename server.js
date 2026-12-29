@@ -212,26 +212,64 @@ function getCandles(index) {
   return cached("candles:" + index, 10000, async () => {
     const key = INDEXES[index].key;
 
-    const data = await upstoxGet(
+    // Current date in Indian time
+    const toDate = new Date(
+      Date.now() + 330 * 60 * 1000
+    ).toISOString().slice(0, 10);
+
+    // Previous 29 days
+    const from = new Date(toDate + "T00:00:00Z");
+    from.setUTCDate(from.getUTCDate() - 29);
+    const fromDate = from.toISOString().slice(0, 10);
+
+    // Historical data (cached for 5 minutes)
+    const historical = await cached(
+      "history:" + index,
+      300000,
+      async () => {
+        const data = await upstoxGet(
+          "/v3/historical-candle/" +
+          encodeURIComponent(key) +
+          "/minutes/1/" + toDate + "/" + fromDate
+        );
+
+        return data?.candles || [];
+      }
+    );
+
+    // Today's live intraday candles
+    const intradayData = await upstoxGet(
       "/v3/historical-candle/intraday/" +
       encodeURIComponent(key) + "/minutes/1"
     );
 
-    const candles = data?.candles || [];
+    const intraday = intradayData?.candles || [];
 
-    if (!candles.length) {
-      throw new Error("Upstox returned no intraday candles");
+    // Combine and remove duplicate timestamps
+    const all = [...historical, ...intraday];
+    const unique = new Map();
+
+    for (const c of all) {
+      unique.set(c[0], {
+        time: c[0],
+        open: num(c[1]),
+        high: num(c[2]),
+        low: num(c[3]),
+        close: num(c[4]),
+        volume: num(c[5]),
+        oi: num(c[6])
+      });
     }
 
-    return candles.map(c => ({
-      time: c[0],
-      open: num(c[1]),
-      high: num(c[2]),
-      low: num(c[3]),
-      close: num(c[4]),
-      volume: num(c[5]),
-      oi: num(c[6])
-    })).reverse();
+    const candles = [...unique.values()].sort(
+      (a, b) => new Date(a.time) - new Date(b.time)
+    );
+
+    if (!candles.length) {
+      throw new Error("Upstox returned no candle data");
+    }
+
+    return candles;
   });
 }
 
