@@ -353,6 +353,50 @@ const put = (id,v) => {
 };
 
 async function load(){
+ async function loadLiveScanner() {
+  try {
+    const response = await fetch(
+      "https://rushi-nifty-live-pro-2-7.onrender.com/api/scanner-10s",
+      { cache: "no-store" }
+    );
+
+    if (!response.ok) {
+      throw new Error("Scanner API error: " + response.status);
+    }
+
+    const result = await response.json();
+
+    if (result.status !== "success") {
+      throw new Error("Scanner data unavailable");
+    }
+
+    const data = result.data || {};
+
+    function updateScanner(key, priceId, changeId) {
+      const item = data[key];
+
+      if (!item) return;
+
+      put(priceId, item.signal || "WAIT");
+
+      put(
+        changeId,
+        item.change !== undefined
+          ? "Change: " + item.change + " | Ticks: " + item.ticks
+          : item.reason || "Waiting for ticks"
+      );
+    }
+
+    updateScanner("NSE_INDEX|Nifty 50", "scanNifty", "scanNiftyChange");
+    updateScanner("NSE_INDEX|Nifty Bank", "scanBank", "scanBankChange");
+    updateScanner("BSE_INDEX|SENSEX", "scanSensex", "scanSensexChange");
+
+    put("scannerStatus", "LIVE SCANNER CONNECTED • 10 SECOND MOVEMENT");
+
+  } catch (error) {
+    put("scannerStatus", "Scanner error: " + error.message);
+  }
+} 
 
   if(busy) return;
   busy = true;
