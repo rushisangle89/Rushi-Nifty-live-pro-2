@@ -80,6 +80,32 @@ function createDailySignal(result) {
     slDurationMinutes: null
   };
 }
+function registerDailySignal(result) {
+  resetDailyTracker();
+
+  const index = result?.index;
+  if (!index) return null;
+
+  const active = ACTIVE_SIGNAL_BY_INDEX.get(index);
+
+  // एका Index वर एकच Active Signal
+  if (active && active.outcome === "ACTIVE") {
+    return active;
+  }
+
+  const signal = createDailySignal(result);
+  if (!signal) return null;
+
+  DAILY_SIGNALS.unshift(signal);
+
+  if (DAILY_SIGNALS.length > MAX_DAILY_SIGNALS) {
+    DAILY_SIGNALS.pop();
+  }
+
+  ACTIVE_SIGNAL_BY_INDEX.set(index, signal);
+
+  return signal;
+}
 
 const HISTORY = [];
 const MAX_HISTORY = 100;
