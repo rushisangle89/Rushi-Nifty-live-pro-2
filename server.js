@@ -27,6 +27,24 @@ const INDEXES = {
 };
 
 const cache = new Map();
+app.get("/api/websocket-status", async (req, res) => {
+  try {
+    const data = await upstoxGet(
+      "/v3/feed/market-data-feed/authorize"
+    );
+
+    res.json({
+      status: "success",
+      authorized: !!data?.authorized_redirect_uri,
+      message: "WebSocket authorization successful"
+    });
+  } catch (error) {
+    res.status(500).json({
+      status: "error",
+      message: error.message
+    });
+  }
+});
 
 function cached(key, ttl, fn) {
   const old = cache.get(key);
