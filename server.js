@@ -1250,6 +1250,105 @@ app.get("*", (req, res) => {
   res.sendFile(path.join(__dirname, "public", "index.html"));
 });
 
+let marketSocket = null;
+let marketFeedStatus = "DISCONNECTED";
+let liveMarketData = {};
+let feedProto = null;
+
+async function startMarketDataFeed() {
+  try {
+    marketFeedStatus = "CONNECTING";
+
+    if (!feedProto) {
+      const root = await protobuf.load(
+        path.join(__dirname, "MarketDataFeedV3.proto")
+      );
+
+      feedProto = root.lookupType(
+        "com.upstox.marketdatafeederv3udapi.rpc.proto.FeedResponse"
+      );
+    }
+
+    const auth = await upstoxGet(
+      "/v3/feed/market-data-feed/authorize"
+    );
+
+    const wsUrl = auth.authorized_redirect_uri;
+
+    marketSocket = new WebSocket(wsUrl, {
+      followRedirects: true,
+      headers: {
+        Accept: "*/*"
+      }
+    });
+
+    marketSocket.on("open", () => {
+      marketFeedStatus = "CONNECTED";
+
+      marketSocket.send(JSON.stringify({
+        guid: "rushi-live-feed",
+        method: "sub",
+        data: {
+          mode: "ltpc",
+          instrumentKeys: [
+            "NSE_INDEX|Nifty 50",
+            "NSE_INDEX|Nifty Bank",
+            "BSE_INDEX|SENSEX"
+          ]
+        }
+      }));
+    });
+
+    marketSocket.on("message", (buffer) => {
+      try {
+        const decoded = feedProto.decode(buffer);
+        const data = feedProto.toObject(decoded, {
+          longs: String,
+          enums: String,
+          defaults: true
+        });
+
+        if (data.feeds) {
+          for (const [key, feed] of Object.entries(data.feeds)) {
+            const ltpc = feed.ltpc || feed.fullFeed?.indexFF?.ltpc;
+
+            if (ltpc) {
+              liveMarketData[key] = {
+                ltp: ltpc.ltp,
+                timestamp: Date.now()
+              };
+            }
+          }
+        }
+      } catch (error) {
+        console.error("Feed decode error:", error.message);
+      }
+    });
+
+    marketSocket.on("error", (error) => {
+      marketFeedStatus = "ERROR";
+      console.error("WebSocket error:", error.message);
+    });
+
+    marketSocket.on("close", () => {
+      marketFeedStatus = "DISCONNECTED";
+      console.log("Market WebSocket disconnected");
+    });
+
+  } catch (error) {
+    marketFeedStatus = "ERROR";
+    console.error("Market Feed error:", error.message);
+  }
+}
+
+app.get("/api/live-feed", (req, res) => {
+  res.json({
+    status: marketFeedStatus,
+    data: liveMarketData
+  });
+});
+
 app.listen(PORT, () => {
   console.log("RUSHI NIFTY LIVE PRO running on port " + PORT);
+  startMarketDataFeed();
 });
