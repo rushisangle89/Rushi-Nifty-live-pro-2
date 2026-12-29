@@ -991,6 +991,14 @@ app.get("/api/analysis", async (req, res) => {
 
       lastHour: hour,
       oiBuildup,
+            candles: {
+        "1m": candles.slice(-500),
+        "5m": candles5.slice(-300),
+        "15m": candles15.slice(-200)
+      },
+
+      lastHour: hour,
+      oiBuildup,
 
       depth: {
         status: "TOP OF BOOK ONLY",
