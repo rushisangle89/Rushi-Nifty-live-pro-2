@@ -507,7 +507,7 @@ async function load(){
     put("candleCount","Not supplied");
     put("c5Count","Not supplied");
     put("c15Count","Not supplied");
-    put("tenSec","NOT CONNECTED");
+    put("tenSec","LIVE WEBSOCKET");
     put("modelType","RULE-BASED DATA SCORE");
     put("updated",new Date().toLocaleTimeString());
 
@@ -536,8 +536,12 @@ async function load(){
 
 function startTimer(){
   if(timer) clearInterval(timer);
-  timer = setInterval(load,Number($("interval").value));
-}
+
+  timer = setInterval(() => {
+    load();
+    loadLiveScanner();
+  }, Number($("interval").value));
+} 
 
 $("refresh").addEventListener("click",load);
 $("market").addEventListener("change",load);
@@ -556,6 +560,7 @@ document.querySelectorAll(".tab").forEach(btn => {
 
 startTimer();
 load();
+loadLiveScanner();
 
 })();
 </script>
