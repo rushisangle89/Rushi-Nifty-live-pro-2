@@ -1,5 +1,4 @@
 
-require("dotenv").config();
 const express = require("express");
 
 const app = express();
@@ -8,442 +7,742 @@ app.use(express.json());
 const PORT = process.env.PORT || 3001;
 const MAIN_API_URL = (process.env.MAIN_API_URL || "").replace(/\/$/, "");
 
-const cache = new Map();
-const signalHistory = [];
-const MAX_HISTORY = 500;
+const HISTORY = [];
+const MAX_HISTORY = 100;
 
-app.use((req, res, next) => {
-  res.setHeader("Access-Control-Allow-Origin", "*");
-  res.setHeader("Access-Control-Allow-Methods", "GET, OPTIONS");
-  res.setHeader("Access-Control-Allow-Headers", "Content-Type");
-  if (req.method === "OPTIONS") return res.sendStatus(204);
-  next();
-});
+const CONFIG = {
+  maxCandleAgeMinutes: 3,
+  minOptionVolume: 10000,
+  minOptionOI: 5000,
+  maxSpreadPercent: 12,
+  maxOptionDistancePercent: 1.5
+};
 
-function n(v) {
-  const x = Number(v);
-  return Number.isFinite(x) ? x : null;
-}
+// -------------------- BASIC HELPERS --------------------
 
-function round(v, digits = 2) {
-  return v === null || v === undefined ? null : Number(v.toFixed(digits));
-}
-
-function validIndex(v) {
-  return ["nifty", "banknifty", "sensex"].includes(v) ? v : "nifty";
-}
-
-async function mainApi(path) {
+async function mainGet(path) {
   if (!MAIN_API_URL) {
-    throw new Error("MAIN_API_URL is missing in Server 2 environment");
+    throw new Error("MAIN_API_URL missing in Render environment");
   }
 
   const response = await fetch(MAIN_API_URL + path, {
     headers: { Accept: "application/json" }
   });
 
-  const data = await response.json().catch(() => ({}));
+  const raw = await response.text();
+  let data;
 
-  if (!response.ok || data.status === "error") {
-    throw new Error(data.message || "Main Server API failed");
+  try {
+    data = JSON.parse(raw);
+  } catch {
+    throw new Error("Main server returned invalid JSON");
+  }
+
+  if (!response.ok || data.status !== "success") {
+    throw new Error(data.message || "Main API request failed");
   }
 
   return data;
 }
 
-async function getData(index) {
-  const key = "data:" + index;
-  const old = cache.get(key);
-
-  if (old && Date.now() - old.time < 2500) return old.value;
-
-  const [quote, chain, analysis] = await Promise.all([
-    mainApi("/api/quote?index=" + index),
-    mainApi("/api/option-chain?index=" + index),
-    mainApi("/api/analysis?index=" + index)
-  ]);
-
-  const result = { quote, chain, analysis };
-  cache.set(key, { time: Date.now(), value: result });
-  return result;
+function number(value, fallback = 0) {
+  const n = Number(value);
+  return Number.isFinite(n) ? n : fallback;
 }
 
-function addScore(state, points, reason) {
-  state.score += points;
-  state.reasons.push({
-    factor: reason,
-    points
-  });
+function isMarketOpen() {
+  const now = new Date();
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Kolkata",
+    weekday: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23"
+  }).formatToParts(now);
+
+  const get = key => parts.find(p => p.type === key)?.value;
+  const day = get("weekday");
+  const minutes = Number(get("hour")) * 60 + Number(get("minute"));
+
+  return (
+    ["Mon", "Tue", "Wed", "Thu", "Fri"].includes(day) &&
+    minutes >= 555 &&
+    minutes <= 930
+  );
 }
 
-function calculateMarketScore(analysis, chain) {
-  const result = {
-    score: 0,
-    reasons: [],
-    dataChecks: []
-  };
+function candleAgeMinutes(candle) {
+  const time = new Date(candle?.time).getTime();
+  if (!Number.isFinite(time)) return Infinity;
+  return (Date.now() - time) / 60000;
+}
 
-  const trends = analysis.trends || {};
-  const t1 = trends["1m"];
-  const t5 = trends["5m"];
-  const t15 = trends["15m"];
+function validCandle(c) {
+  return (
+    Number.isFinite(Number(c?.open)) &&
+    Number.isFinite(Number(c?.high)) &&
+    Number.isFinite(Number(c?.low)) &&
+    Number.isFinite(Number(c?.close))
+  );
+}
 
-  if (t1 && t5 && t15) {
-    result.dataChecks.push("Three timeframe trends available");
+// -------------------- CANDLE DATA --------------------
 
-    if (t1 === "BULLISH") addScore(result, 12, "1m bullish trend");
-    if (t1 === "BEARISH") addScore(result, -12, "1m bearish trend");
+function getSourceCandles(analysis, timeframe) {
+  const possible = [
+    analysis?.[timeframe + "Candles"],
+    analysis?.candles?.[timeframe],
+    analysis?.timeframes?.[timeframe]?.candles
+  ];
 
-    if (t5 === "BULLISH") addScore(result, 20, "5m bullish trend");
-    if (t5 === "BEARISH") addScore(result, -20, "5m bearish trend");
-
-    if (t15 === "BULLISH") addScore(result, 18, "15m bullish trend");
-    if (t15 === "BEARISH") addScore(result, -18, "15m bearish trend");
-  } else {
-    result.dataChecks.push("Some timeframe trends missing");
-  }
-
-  const indicators = analysis.indicators || {};
-  const rsi = n(indicators.rsi);
-  const adx = n(indicators.adx);
-
-  if (rsi !== null) {
-    if (rsi >= 55 && rsi < 75) addScore(result, 10, "RSI bullish momentum");
-    else if (rsi <= 45 && rsi > 25) addScore(result, -10, "RSI bearish momentum");
-    else if (rsi >= 75) addScore(result, -3, "RSI overbought caution");
-    else if (rsi <= 25) addScore(result, 3, "RSI oversold caution");
-    result.dataChecks.push("RSI available");
-  }
-
-  if (adx !== null) {
-    if (adx >= 25) {
-      const direction = t5 === "BULLISH" ? 5 : t5 === "BEARISH" ? -5 : 0;
-      addScore(result, direction, "ADX confirms trend strength");
-    } else if (adx < 15) {
-      addScore(result, 0, "ADX indicates weak trend");
+  for (const list of possible) {
+    if (Array.isArray(list) && list.length) {
+      return list.filter(validCandle);
     }
-    result.dataChecks.push("ADX available");
   }
 
-  const structure = analysis.marketStructure || {};
+  return [];
+}
 
-  if (structure.bos === "BULLISH BOS") {
-    addScore(result, 10, "Bullish break of structure");
-  } else if (structure.bos === "BEARISH BOS") {
-    addScore(result, -10, "Bearish break of structure");
+function aggregateCandles(candles, minutes) {
+  if (!Array.isArray(candles) || !candles.length) return [];
+
+  const sorted = candles
+    .filter(validCandle)
+    .slice()
+    .sort((a, b) => new Date(a.time) - new Date(b.time));
+
+  const groups = new Map();
+
+  for (const c of sorted) {
+    const timestamp = new Date(c.time).getTime();
+    if (!Number.isFinite(timestamp)) continue;
+
+    const bucket = Math.floor(timestamp / (minutes * 60000));
+    if (!groups.has(bucket)) groups.set(bucket, []);
+    groups.get(bucket).push(c);
   }
 
-  if (structure.choch === "BULLISH CHoCH") {
-    addScore(result, 6, "Bullish change of character");
-  } else if (structure.choch === "BEARISH CHoCH") {
-    addScore(result, -6, "Bearish change of character");
+  return Array.from(groups.values()).map(group => ({
+    time: group[0].time,
+    open: number(group[0].open),
+    high: Math.max(...group.map(c => number(c.high))),
+    low: Math.min(...group.map(c => number(c.low))),
+    close: number(group[group.length - 1].close),
+    volume: group.reduce((s, c) => s + number(c.volume), 0)
+  }));
+}
+
+function getTimeframeCandles(analysis, timeframe) {
+  const direct = getSourceCandles(analysis, timeframe);
+  if (direct.length) {
+    return { candles: direct, source: "MAIN_API" };
   }
 
-  const pcr = n(chain.pcr);
-  if (pcr !== null) {
-    if (pcr >= 1.2) addScore(result, 4, "PCR mildly bullish context");
-    else if (pcr <= 0.8) addScore(result, -4, "PCR mildly bearish context");
-    result.dataChecks.push("PCR available");
+  const oneMinute = analysis?.lastHour?.candles || [];
+
+  if (timeframe === "1m") {
+    return {
+      candles: oneMinute.filter(validCandle),
+      source: "LAST_HOUR"
+    };
   }
 
-  const oi = analysis.oiBuildup || {};
-  if (oi.status === "SUCCESS") {
-    if (oi.CE === "LONG BUILDUP") addScore(result, 5, "Call long buildup");
-    if (oi.CE === "SHORT BUILDUP") addScore(result, -5, "Call short buildup");
-    if (oi.PE === "LONG BUILDUP") addScore(result, -5, "Put long buildup");
-    if (oi.PE === "SHORT BUILDUP") addScore(result, 5, "Put short buildup");
-    result.dataChecks.push("Option OI buildup available");
+  const minutes = timeframe === "5m" ? 5 : 15;
+
+  return {
+    candles: aggregateCandles(oneMinute, minutes),
+    source: "AGGREGATED_1M"
+  };
+}
+
+// -------------------- SMC: ORDER BLOCK --------------------
+
+function findOrderBlock(candles, timeframe, ltp) {
+  if (!Array.isArray(candles) || candles.length < 5) {
+    return {
+      status: "INSUFFICIENT_DATA",
+      timeframe,
+      message: "Order Block साठी पुरेसे candles उपलब्ध नाहीत."
+    };
   }
 
-  result.score = Math.max(-100, Math.min(100, result.score));
+  const start = Math.max(1, candles.length - 30);
+  const candidates = [];
+
+  for (let i = start; i < candles.length - 1; i++) {
+    const current = candles[i];
+    const previous = candles[i - 1];
+
+    const body = Math.abs(number(current.close) - number(current.open));
+
+    const recentBodies = candles
+      .slice(Math.max(0, i - 5), i)
+      .map(c => Math.abs(number(c.close) - number(c.open)));
+
+    const averageBody = recentBodies.reduce((a, b) => a + b, 0) /
+      Math.max(recentBodies.length, 1);
+
+    if (!averageBody || body < averageBody * 1.5) continue;
+
+    const previousHigh = Math.max(
+      ...candles.slice(Math.max(0, i - 5), i).map(c => number(c.high))
+    );
+
+    const previousLow = Math.min(
+      ...candles.slice(Math.max(0, i - 5), i).map(c => number(c.low))
+    );
+
+    // Bullish OB: last bearish candle before bullish displacement
+    if (
+      number(current.close) > number(current.open) &&
+      number(current.close) > previousHigh &&
+      number(previous.close) < number(previous.open)
+    ) {
+      candidates.push({
+        type: "BULLISH",
+        high: number(previous.high),
+        low: number(previous.low),
+        formedAt: previous.time,
+        impulseAt: current.time,
+        impulseIndex: i
+      });
+    }
+
+    // Bearish OB: last bullish candle before bearish displacement
+    if (
+      number(current.close) < number(current.open) &&
+      number(current.close) < previousLow &&
+      number(previous.close) > number(previous.open)
+    ) {
+      candidates.push({
+        type: "BEARISH",
+        high: number(previous.high),
+        low: number(previous.low),
+        formedAt: previous.time,
+        impulseAt: current.time,
+        impulseIndex: i
+      });
+    }
+  }
+
+  if (!candidates.length) {
+    return { status: "NOT_FOUND", timeframe };
+  }
+
+  const ob = candidates[candidates.length - 1];
+
+  const laterCandles = candles.slice(ob.impulseIndex + 1);
+
+  const retested = laterCandles.some(c =>
+    number(c.low) <= ob.high && number(c.high) >= ob.low
+  );
+
+  const priceInsideZone = number(ltp) <= ob.high &&
+    number(ltp) >= ob.low;
+
+  return {
+    status: retested || priceInsideZone ? "MITIGATED" : "FRESH",
+    type: ob.type,
+    timeframe,
+    zone: {
+      high: ob.high,
+      low: ob.low
+    },
+    formedAt: ob.formedAt,
+    impulseAt: ob.impulseAt,
+    retested,
+    priceInsideZone,
+    method: "OHLC_PRICE_ACTION",
+    volumeConfirmed: false
+  };
+}
+
+function getAllOrderBlocks(analysis, ltp) {
+  const result = {};
+
+  for (const tf of ["1m", "5m", "15m"]) {
+    const data = getTimeframeCandles(analysis, tf);
+
+    result[tf] = {
+      source: data.source,
+      candlesAvailable: data.candles.length,
+      orderBlock: findOrderBlock(data.candles, tf, ltp)
+    };
+  }
+
   return result;
 }
 
-function marketDecision(score, analysis) {
-  const t1 = analysis.trends?.["1m"];
-  const t5 = analysis.trends?.["5m"];
-  const t15 = analysis.trends?.["15m"];
+// -------------------- SMC: FVG --------------------
 
-  if (t1 === "WAITING FOR DATA" ||
-      t5 === "WAITING FOR DATA" ||
-      t15 === "WAITING FOR DATA") {
-    return {
-      signal: "WAIT",
-      bias: "INSUFFICIENT DATA",
-      reason: "Required timeframe data is not ready."
-    };
+function findFVG(candles, timeframe) {
+  if (!Array.isArray(candles) || candles.length < 3) {
+    return { status: "INSUFFICIENT_DATA", timeframe };
   }
 
-  if (score >= 35 && t5 === "BULLISH" && t15 === "BULLISH") {
-    return {
-      signal: "BUY CE",
-      bias: "BULLISH",
-      reason: "Positive score with 5m and 15m bullish confirmation."
-    };
-  }
+  const found = [];
 
-  if (score <= -35 && t5 === "BEARISH" && t15 === "BEARISH") {
-    return {
-      signal: "BUY PE",
-      bias: "BEARISH",
-      reason: "Negative score with 5m and 15m bearish confirmation."
-    };
+  for (let i = 2; i < candles.length; i++) {
+    const first = candles[i - 2];
+    const third = candles[i];
+
+    if (number(third.low) > number(first.high)) {
+      found.push({
+        type: "BULLISH",
+        zone: {
+          high: number(third.low),
+          low: number(first.high)
+        },
+        formedAt: third.time
+      });
+    }
+
+    if (number(third.high) < number(first.low)) {
+      found.push({
+        type: "BEARISH",
+        zone: {
+          high: number(first.low),
+          low: number(third.high)
+        },
+        formedAt: third.time
+      });
+    }
   }
 
   return {
-    signal: "WAIT",
-    bias: score > 15 ? "MILDLY BULLISH" :
-          score < -15 ? "MILDLY BEARISH" : "NEUTRAL",
-    reason: "Signal confirmation threshold not met."
+    status: found.length ? "FOUND" : "NOT_FOUND",
+    timeframe,
+    latest: found.length ? found[found.length - 1] : null,
+    count: found.length
   };
 }
 
-function selectOption(chain, side) {
-  const rows = chain.rows || [];
-  const spot = n(chain.spot);
+// -------------------- SMC: LIQUIDITY SWEEP --------------------
 
-  if (!rows.length || spot === null) return null;
+function findLiquiditySweep(candles, timeframe) {
+  if (!Array.isArray(candles) || candles.length < 6) {
+    return { status: "INSUFFICIENT_DATA", timeframe };
+  }
 
-  const sorted = rows
-    .filter(r => n(r.strike) !== null)
-    .sort((a, b) => a.strike - b.strike);
+  const recent = candles.slice(-6);
+  const last = recent[recent.length - 1];
+  const previous = recent.slice(0, -1);
 
-  if (!sorted.length) return null;
+  const previousHigh = Math.max(...previous.map(c => number(c.high)));
+  const previousLow = Math.min(...previous.map(c => number(c.low)));
 
-  let atm = 0;
-  let distance = Infinity;
+  if (
+    number(last.high) > previousHigh &&
+    number(last.close) < previousHigh
+  ) {
+    return {
+      status: "SWEEP_DETECTED",
+      type: "BUY_SIDE_LIQUIDITY",
+      level: previousHigh,
+      timeframe
+    };
+  }
 
-  sorted.forEach((r, i) => {
-    const d = Math.abs(r.strike - spot);
-    if (d < distance) {
-      distance = d;
-      atm = i;
-    }
-  });
+  if (
+    number(last.low) < previousLow &&
+    number(last.close) > previousLow
+  ) {
+    return {
+      status: "SWEEP_DETECTED",
+      type: "SELL_SIDE_LIQUIDITY",
+      level: previousLow,
+      timeframe
+    };
+  }
 
-  const candidates = sorted.slice(
-    Math.max(0, atm - 5),
-    Math.min(sorted.length, atm + 6)
-  );
+  return { status: "NOT_DETECTED", timeframe };
+}
 
-  const optionSide = side === "CE" ? "call" : "put";
+// -------------------- OPTION CHAIN --------------------
 
-  const usable = candidates
-    .map(row => {
-      const option = row[optionSide] || {};
-      const ltp = n(option.ltp);
-      const volume = n(option.volume) || 0;
-      const oi = n(option.oi) || 0;
+function findOptionRows(root) {
+  const visited = new Set();
 
-      let moneyness = "ATM";
-      if (side === "CE") {
-        if (row.strike < spot) moneyness = "ITM";
-        if (row.strike > spot) moneyness = "OTM";
-      } else {
-        if (row.strike > spot) moneyness = "ITM";
-        if (row.strike < spot) moneyness = "OTM";
+  function scan(value, depth) {
+    if (!value || typeof value !== "object" || depth > 6) return null;
+    if (visited.has(value)) return null;
+    visited.add(value);
+
+    if (Array.isArray(value)) {
+      if (
+        value.length &&
+        value.some(row =>
+          row &&
+          typeof row === "object" &&
+          row.strike !== undefined &&
+          (row.call || row.put)
+        )
+      ) {
+        return value;
       }
 
-      return {
-        strike: row.strike,
-        side,
-        moneyness,
-        ltp,
-        volume,
-        oi,
-        oiChange: n(option.oiChange),
-        delta: n(option.delta)
-      };
-    })
-    .filter(x => x.ltp !== null && x.ltp > 0);
+      for (const item of value) {
+        const result = scan(item, depth + 1);
+        if (result) return result;
+      }
 
-  if (!usable.length) return null;
+      return null;
+    }
 
-  usable.sort((a, b) => {
-    const aRank = (a.volume > 0 ? 2 : 0) +
-      (a.oi > 0 ? 1 : 0) -
-      Math.abs(a.strike - spot) / Math.max(spot, 1) * 100;
-    const bRank = (b.volume > 0 ? 2 : 0) +
-      (b.oi > 0 ? 1 : 0) -
-      Math.abs(b.strike - spot) / Math.max(spot, 1) * 100;
-    return bRank - aRank;
-  });
+    for (const key of Object.keys(value)) {
+      const result = scan(value[key], depth + 1);
+      if (result) return result;
+    }
 
-  return usable[0];
+    return null;
+  }
+
+  return scan(root, 0) || [];
 }
 
-function optionRiskPlan(option) {
-  if (!option || !option.ltp) return null;
+function selectOption(chain, direction, spot) {
+  const rows = findOptionRows(chain);
+  const side = direction === "BULLISH" ? "call" : "put";
 
-  const entry = option.ltp;
-  const sl = entry * 0.80;
-  const target1 = entry * 1.25;
-  const target2 = entry * 1.50;
+  const candidates = [];
 
-  return {
-    entry: round(entry),
-    stopLoss: round(sl),
-    target1: round(target1),
-    target2: round(target2),
-    method: "Illustrative premium percentage model; requires backtesting and live execution checks."
-  };
-}
+  for (const row of rows) {
+    const option = row?.[side];
+    if (!option) continue;
 
-function buildAnalysis(data, index) {
-  const scoreData = calculateMarketScore(data.analysis, data.chain);
-  const decision = marketDecision(scoreData.score, data.analysis);
+    const strike = number(row.strike);
+    const ltp = number(option.ltp);
+    const bid = number(option.bidPrice);
+    const ask = number(option.askPrice);
+    const volume = number(option.volume);
+    const oi = number(option.oi);
+    const bidQty = number(option.bidQty);
+    const askQty = number(option.askQty);
 
-  const selectedSide =
-    decision.signal === "BUY CE" ? "CE" :
-    decision.signal === "BUY PE" ? "PE" : null;
+    if (
+      !strike || !ltp || bid <= 0 || ask <= bid ||
+      volume < CONFIG.minOptionVolume ||
+      oi < CONFIG.minOptionOI ||
+      bidQty <= 0 || askQty <= 0
+    ) continue;
 
-  const selectedOption = selectedSide
-    ? selectOption(data.chain, selectedSide)
-    : null;
+    const spreadPercent = ((ask - bid) / ask) * 100;
+    const distancePercent = Math.abs(strike - spot) / spot * 100;
 
-  const plan = selectedOption
-    ? optionRiskPlan(selectedOption)
-    : null;
+    if (spreadPercent > CONFIG.maxSpreadPercent) continue;
+    if (distancePercent > CONFIG.maxOptionDistancePercent) continue;
 
-  const quality = scoreData.dataChecks.length;
-  const confidenceScore = Math.min(
-    100,
-    Math.round(Math.abs(scoreData.score) * 0.8 + quality * 3)
+    candidates.push({
+      strike,
+      optionType: side.toUpperCase(),
+      ltp,
+      bid,
+      ask,
+      volume,
+      oi,
+      spreadPercent: Number(spreadPercent.toFixed(2)),
+      distancePercent: Number(distancePercent.toFixed(2))
+    });
+  }
+
+  candidates.sort((a, b) =>
+    (a.spreadPercent + a.distancePercent) -
+    (b.spreadPercent + b.distancePercent)
   );
 
+  return candidates[0] || null;
+}
+
+// -------------------- MARKET ANALYSIS --------------------
+
+function expiryCheck(expiry) {
+  if (!expiry) return { valid: false, reason: "Expiry unavailable" };
+
+  const today = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kolkata"
+  }).format(new Date());
+
+  if (expiry < today) {
+    return { valid: false, reason: "Expiry date has passed" };
+  }
+
+  if (expiry === today && !isMarketOpen()) {
+    return { valid: false, reason: "Expiry day market session is closed" };
+  }
+
+  return { valid: true, reason: "Expiry valid by date check" };
+}
+
+function calculateScore(analysis) {
+  const trends = analysis.trends || {};
+  const indicators = analysis.indicators || {};
+  const structure = analysis.marketStructure || {};
+  const oi = analysis.oiBuildup || {};
+
+  let bull = 0;
+  let bear = 0;
+  const reasons = [];
+
+  for (const tf of ["1m", "5m", "15m"]) {
+    if (trends[tf] === "BULLISH") bull += tf === "15m" ? 25 : 15;
+    if (trends[tf] === "BEARISH") bear += tf === "15m" ? 25 : 15;
+  }
+
+  if (number(indicators.ema20) > number(indicators.ema50)) bull += 10;
+  if (number(indicators.ema20) < number(indicators.ema50)) bear += 10;
+
+  if (structure.bos === "BULLISH BOS") bull += 10;
+  if (structure.bos === "BEARISH BOS") bear += 10;
+
+  if (oi.CE === "SHORT COVERING") bull += 5;
+  if (oi.CE === "LONG BUILDUP") bull += 5;
+  if (oi.PE === "SHORT BUILDUP") bull += 5;
+  if (oi.PE === "LONG UNWINDING") bull += 5;
+
+  if (oi.PE === "SHORT COVERING") bear += 5;
+  if (oi.PE === "LONG BUILDUP") bear += 5;
+  if (oi.CE === "SHORT BUILDUP") bear += 5;
+  if (oi.CE === "LONG UNWINDING") bear += 5;
+
+  const rsi = number(indicators.rsi);
+
+  if (rsi >= 70) {
+    bull -= 10;
+    reasons.push("RSI overbought");
+  } else if (rsi <= 30) {
+    bear -= 10;
+    reasons.push("RSI oversold");
+  }
+
   return {
-    status: "success",
-    engine: "RUSHI AI MARKET ENGINE PRO",
-    index,
-    generatedAt: new Date().toISOString(),
-    spot: data.quote.ltp,
-    market: {
-      bias: decision.bias,
-      signal: decision.signal,
-      score: scoreData.score,
-      confidenceScore,
-      scoreMeaning: "Model strength score, not win probability.",
-      reason: decision.reason,
-      factors: scoreData.reasons
-    },
-    selectedOption,
-    optionPlan: plan,
-    optionChainSummary: {
-      expiry: data.chain.expiry,
-      pcr: data.chain.pcr,
-      maxPain: data.chain.maxPain,
-      total: data.chain.total
-    },
-    technical: {
-      trends: data.analysis.trends,
-      indicators: data.analysis.indicators,
-      structure: data.analysis.marketStructure,
-      oiBuildup: data.analysis.oiBuildup
-    },
-    dataQuality: {
-      checksPassed: quality,
-      checks: scoreData.dataChecks,
-      note: "Only fields supplied by the connected Upstox API are analyzed."
-    },
-    risk: {
-      tradeAllowed: decision.signal !== "WAIT" && !!selectedOption,
-      warning: "This is an analysis output, not an order. Verify live quotes, liquidity, spread and risk before trading."
-    }
+    bull: Math.max(0, bull),
+    bear: Math.max(0, bear),
+    reasons
   };
 }
 
-function saveSignal(result) {
-  const signal = result.market.signal;
-  if (signal === "WAIT") return;
+function analyzeMarket(analysis, chain, index) {
+  const spot = number(analysis.ltp);
+  const trends = analysis.trends || {};
+  const indicators = analysis.indicators || {};
 
-  const signature = [
-    result.index,
-    signal,
-    result.selectedOption?.strike,
-    result.selectedOption?.ltp
-  ].join(":");
+  const orderBlocks = getAllOrderBlocks(analysis, spot);
 
-  const last = signalHistory[0];
-  if (last && last.signature === signature &&
-      Date.now() - last.createdAtMs < 60000) return;
+  const smc = {};
 
-  signalHistory.unshift({
-    id: Date.now().toString(),
-    signature,
-    createdAt: result.generatedAt,
-    createdAtMs: Date.now(),
-    index: result.index,
-    signal,
-    score: result.market.score,
-    strike: result.selectedOption?.strike ?? null,
-    premium: result.selectedOption?.ltp ?? null,
-    status: "OPEN"
-  });
+  for (const tf of ["1m", "5m", "15m"]) {
+    const data = getTimeframeCandles(analysis, tf);
 
-  if (signalHistory.length > MAX_HISTORY) signalHistory.pop();
+    smc[tf] = {
+      fvg: findFVG(data.candles, tf),
+      liquiditySweep: findLiquiditySweep(data.candles, tf)
+    };
+  }
+
+  const score = calculateScore(analysis);
+
+  const alignedBull =
+    trends["1m"] === "BULLISH" &&
+    trends["5m"] === "BULLISH" &&
+    trends["15m"] === "BULLISH";
+
+  const alignedBear =
+    trends["1m"] === "BEARISH" &&
+    trends["5m"] === "BEARISH" &&
+    trends["15m"] === "BEARISH";
+
+  const latestCandle = analysis.currentCandle ||
+    analysis.lastHour?.candles?.slice(-1)[0];
+
+  const freshCandle = latestCandle &&
+    candleAgeMinutes(latestCandle) <= CONFIG.maxCandleAgeMinutes;
+
+  const expiry = expiryCheck(chain.expiry);
+  const marketOpen = isMarketOpen();
+
+  let signal = "WAIT";
+  let direction = "NEUTRAL";
+  let selectedOption = null;
+
+  if (alignedBull) {
+    direction = "BULLISH";
+    selectedOption = selectOption(chain, direction, spot);
+  } else if (alignedBear) {
+    direction = "BEARISH";
+    selectedOption = selectOption(chain, direction, spot);
+  }
+
+  const rsi = number(indicators.rsi);
+  const rsiAllowed = direction === "BULLISH"
+    ? rsi < 75
+    : direction === "BEARISH"
+      ? rsi > 25
+      : false;
+
+  const ready =
+    marketOpen &&
+    freshCandle &&
+    expiry.valid &&
+    rsiAllowed &&
+    selectedOption !== null;
+
+  if (ready && direction === "BULLISH") signal = "BUY CE";
+  if (ready && direction === "BEARISH") signal = "BUY PE";
+
+  const total = score.bull + score.bear;
+  const scorePercent = total
+    ? Math.round(Math.max(score.bull, score.bear) / total * 100)
+    : 0;
+
+  const result = {
+    status: "success",
+    engine: "RUSHI NIFTY PRO MAX V3.1",
+    index,
+    timestamp: new Date().toISOString(),
+    marketOpen,
+    spot,
+    trends,
+    indicators,
+    marketStructure: analysis.marketStructure || {},
+    oiBuildup: analysis.oiBuildup || {},
+    optionChainSummary: {
+      expiry: chain.expiry,
+      pcr: chain.pcr ?? null,
+      maxPain: chain.maxPain ?? null
+    },
+    smc: {
+      orderBlocks,
+      priceAction: smc
+    },
+    score: {
+      bullish: score.bull,
+      bearish: score.bear,
+      directionalStrength: scorePercent,
+      notWinProbability: true
+    },
+    decision: {
+      direction,
+      signal,
+      selectedOption,
+      reason: signal === "WAIT"
+        ? "Market, timeframe, expiry, candle freshness किंवा option quote filters पूर्ण नाहीत."
+        : "Three timeframes aligned and validation filters passed."
+    },
+    validation: {
+      allTimeframesAligned: alignedBull || alignedBear,
+      freshCandle: Boolean(freshCandle),
+      candleAgeMinutes: latestCandle
+        ? Number(candleAgeMinutes(latestCandle).toFixed(2))
+        : null,
+      expiry,
+      rsiAllowed,
+      optionQuoteValid: Boolean(selectedOption),
+      marketOpen
+    },
+    warnings: [
+      "Directional strength is a rule-based score, not a win probability.",
+      "Order Blocks, FVG and liquidity sweeps are OHLC price-action estimates.",
+      "Volume confirmation is unavailable when candle volume is zero.",
+      "Signals are for manual review; no automatic orders are placed."
+    ]
+  };
+
+  HISTORY.unshift(result);
+  if (HISTORY.length > MAX_HISTORY) HISTORY.pop();
+
+  return result;
 }
 
-/* SERVER STATUS */
-app.get("/api/ai/health", (req, res) => {
+// -------------------- API ROUTES --------------------
+
+app.get("/", (req, res) => {
   res.json({
     status: "success",
-    server: "RUSHI AI MARKET ENGINE PRO",
-    connectedToMainServer: !!MAIN_API_URL,
-    port: PORT,
-    historyRecords: signalHistory.length
+    name: "RUSHI NIFTY PRO MAX V3.1",
+    features: [
+      "Multi-timeframe analysis",
+      "SMC Order Blocks",
+      "Fresh and Mitigated OB",
+      "OB Retest",
+      "Fair Value Gaps",
+      "Liquidity Sweeps",
+      "BOS and CHoCH",
+      "PCR and Max Pain",
+      "Options quote filters",
+      "Manual trading signals"
+    ]
   });
 });
 
-/* AUTOMATIC ANALYSIS */
+app.get("/api/ai/health", (req, res) => {
+  res.json({
+    status: "success",
+    service: "RUSHI NIFTY PRO MAX V3.1",
+    mainApiConfigured: Boolean(MAIN_API_URL),
+    marketOpen: isMarketOpen(),
+    historyCount: HISTORY.length
+  });
+});
+
 app.get("/api/ai/analyze", async (req, res) => {
   try {
-    const index = validIndex(req.query.index);
-    const data = await getData(index);
-    const result = buildAnalysis(data, index);
-    saveSignal(result);
-    res.json(result);
+    const index = String(req.query.index || "nifty").toLowerCase();
+
+    if (!["nifty", "banknifty", "sensex"].includes(index)) {
+      return res.status(400).json({
+        status: "error",
+        message: "Invalid index. Use nifty, banknifty or sensex."
+      });
+    }
+
+    const [analysis, chain] = await Promise.all([
+      mainGet("/api/analysis?index=" + index),
+      mainGet("/api/option-chain?index=" + index)
+    ]);
+
+    res.json(analyzeMarket(analysis, chain, index));
   } catch (error) {
-    res.status(502).json({
+    res.status(500).json({
       status: "error",
-      engine: "RUSHI AI MARKET ENGINE PRO",
       message: error.message
     });
   }
 });
 
-/* SIGNAL HISTORY - MEMORY ONLY */
 app.get("/api/ai/history", (req, res) => {
   res.json({
     status: "success",
-    storage: "IN-MEMORY",
-    note: "Records reset when this server restarts or redeploys.",
-    count: signalHistory.length,
-    records: signalHistory
+    count: HISTORY.length,
+    history: HISTORY
   });
 });
 
-/* CLEAR CACHE */
-app.post("/api/ai/refresh", (req, res) => {
-  cache.clear();
-  res.json({
-    status: "success",
-    message: "Analytics cache cleared."
-  });
-});
+app.post("/api/ai/refresh", async (req, res) => {
+  try {
+    const index = String(req.body?.index || "nifty").toLowerCase();
 
-app.get("/", (req, res) => {
-  res.json({
-    status: "success",
-    server: "RUSHI AI MARKET ENGINE PRO",
-    endpoints: [
-      "/api/ai/health",
-      "/api/ai/analyze?index=nifty",
-      "/api/ai/history"
-    ]
-  });
+    if (!["nifty", "banknifty", "sensex"].includes(index)) {
+      return res.status(400).json({
+        status: "error",
+        message: "Invalid index"
+      });
+    }
+
+    const [analysis, chain] = await Promise.all([
+      mainGet("/api/analysis?index=" + index),
+      mainGet("/api/option-chain?index=" + index)
+    ]);
+
+    res.json(analyzeMarket(analysis, chain, index));
+  } catch (error) {
+    res.status(500).json({
+      status: "error",
+      message: error.message
+    });
+  }
 });
 
 app.listen(PORT, () => {
-  console.log("RUSHI AI MARKET ENGINE PRO running on port " + PORT);
-  console.log("Main API:", MAIN_API_URL || "NOT CONFIGURED");
+  console.log("RUSHI NIFTY PRO MAX V3.1 running on port " + PORT);
 });
