@@ -310,6 +310,56 @@ function getAllOrderBlocks(analysis, ltp) {
 
   return result;
 }
+
+// -------------------- SMC: FVG --------------------
+
+function findFVG(candles, timeframe) {
+  if (!Array.isArray(candles) || candles.length < 3) {
+    return {
+      status: "INSUFFICIENT_DATA",
+      timeframe
+    };
+  }
+
+  const data = candles.filter(validCandle);
+  const found = [];
+
+  for (let i = 2; i < data.length; i++) {
+    const first = data[i - 2];
+    const third = data[i];
+
+    // Bullish Fair Value Gap
+    if (number(third.low) > number(first.high)) {
+      found.push({
+        type: "BULLISH",
+        zone: {
+          high: number(third.low),
+          low: number(first.high)
+        },
+        formedAt: third.time
+      });
+    }
+
+    // Bearish Fair Value Gap
+    if (number(third.high) < number(first.low)) {
+      found.push({
+        type: "BEARISH",
+        zone: {
+          high: number(first.low),
+          low: number(third.high)
+        },
+        formedAt: third.time
+      });
+    }
+  }
+
+  return {
+    status: found.length ? "FOUND" : "NOT_FOUND",
+    timeframe,
+    latest: found.length ? found[found.length - 1] : null,
+    count: found.length
+  };
+}
     
 // -------------------- SMC: LIQUIDITY SWEEP --------------------
 
