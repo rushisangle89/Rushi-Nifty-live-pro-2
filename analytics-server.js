@@ -769,22 +769,149 @@ function analyzeMarket(analysis, chain, index) {
     selectedOption = selectOption(chain, direction, spot);
   }
 
-  const rsi = number(indicators.rsi);
-  const rsiAllowed = direction === "BULLISH"
-    ? rsi < 75
-    : direction === "BEARISH"
-      ? rsi > 25
-      : false;
+  
+const rsi = number(indicators.rsi);
 
-  const ready =
-    marketOpen &&
-    freshCandle &&
-    expiry.valid &&
-    rsiAllowed &&
-    selectedOption !== null;
+const rsiAllowed = direction === "BULLISH"
+  ? rsi < 75
+  : direction === "BEARISH"
+    ? rsi > 25
+    : false;
 
-  if (ready && direction === "BULLISH") signal = "BUY CE";
-  if (ready && direction === "BEARISH") signal = "BUY PE";
+// Find directional SMC Order Block
+let selectedOB = null;
+let selectedFVG = null;
+let selectedTF = null;
+
+const expectedType = direction === "BULLISH"
+  ? "BULLISH"
+  : direction === "BEARISH"
+    ? "BEARISH"
+    : null;
+
+if (expectedType) {
+  for (const tf of ["5m", "15m", "1m"]) {
+    const ob = orderBlocks[tf]?.orderBlock;
+    const fvg = smc[tf]?.fvg?.latest;
+
+    if (
+      ob &&
+      ["FRESH", "MITIGATED"].includes(ob.status) &&
+      ob.type === expectedType &&
+      ob.zone
+    ) {
+      selectedOB = ob;
+      selectedTF = tf;
+
+      if (
+        fvg &&
+        fvg.type === expectedType &&
+        fvg.status !== "INVALIDATED"
+      ) {
+        selectedFVG = fvg;
+      }
+
+      break;
+    }
+  }
+}
+
+// Build entry zone from OB and overlapping FVG
+let entryZone = null;
+
+if (selectedOB) {
+  let zoneHigh = number(selectedOB.zone.high);
+  let zoneLow = number(selectedOB.zone.low);
+  let zoneSource = "ORDER_BLOCK";
+
+  if (selectedFVG) {
+    const overlapHigh = Math.min(
+      zoneHigh,
+      number(selectedFVG.zone.high)
+    );
+
+    const overlapLow = Math.max(
+      zoneLow,
+      number(selectedFVG.zone.low)
+    );
+
+    if (overlapHigh > overlapLow) {
+      zoneHigh = overlapHigh;
+      zoneLow = overlapLow;
+      zoneSource = "OB_FVG_OVERLAP";
+    }
+  }
+
+  if (zoneHigh > zoneLow) {
+    entryZone = {
+      timeframe: selectedTF,
+      type: expectedType,
+      high: zoneHigh,
+      low: zoneLow,
+      source: zoneSource
+    };
+  }
+}
+
+const priceInEntryZone = Boolean(
+  entryZone &&
+  spot >= entryZone.low &&
+  spot <= entryZone.high
+);
+
+// Calculate index-point entry, SL and targets
+let entryPlan = null;
+
+if (priceInEntryZone && entryZone) {
+  const atr = number(indicators.atr);
+  const buffer = Math.max(atr * 0.2, 1);
+  const entry = spot;
+
+  const stopLoss = direction === "BULLISH"
+    ? entryZone.low - buffer
+    : entryZone.high + buffer;
+
+  const risk = Math.abs(entry - stopLoss);
+
+  if (risk > 0) {
+    entryPlan = {
+      unit: "INDEX_POINTS",
+      entry,
+      entryZone,
+      stopLoss,
+      targets: {
+        target1: direction === "BULLISH"
+          ? entry + risk
+          : entry - risk,
+        target2: direction === "BULLISH"
+          ? entry + risk * 2
+          : entry - risk * 2,
+        target3: direction === "BULLISH"
+          ? entry + risk * 3
+          : entry - risk * 3
+      },
+      riskReward: "1:1, 1:2, 1:3",
+      method: "SMC_ZONE_AND_ATR_BUFFER"
+    };
+  }
+}
+
+const ready =
+  marketOpen &&
+  freshCandle &&
+  expiry.valid &&
+  rsiAllowed &&
+  selectedOption !== null &&
+  entryPlan !== null;
+
+if (ready && direction === "BULLISH") {
+  signal = "BUY CE";
+}
+
+if (ready && direction === "BEARISH") {
+  signal = "BUY PE";
+}
+
 
   const total = score.bull + score.bear;
   const scorePercent = total
