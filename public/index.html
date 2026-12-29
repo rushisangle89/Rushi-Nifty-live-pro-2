@@ -283,6 +283,58 @@ td:first-child,th:first-child{text-align:center}
  <br>Auto Refresh Dashboard
  <br><span id="footerTime">Waiting...</span>
 </div>
+  </div>
+
+<div id="page3" class="page-section">
+
+<div class="card">
+ <h2>RUSHI AI TRADING INTELLIGENCE PRO</h2>
+ <div class="muted">LIVE AI PREDICTION</div>
+ <button onclick="loadPage3()">REFRESH AI</button>
+ <div id="aiStatus">Waiting for data...</div>
+</div>
+
+<div class="card">
+ <h2>AI PREDICTION</h2>
+ <div class="row">
+  <div class="stat"><small>DIRECTION</small><b id="aiDirection">--</b></div>
+  <div class="stat"><small>SCORE</small><b id="aiScore">--</b></div>
+ </div>
+ <div id="aiReason" class="muted">Waiting...</div>
+</div>
+
+<div class="card">
+ <h2>TIMEFRAME CONFIRMATION</h2>
+ <div class="row">
+  <div class="stat"><small>1 MIN EARLY ENTRY</small><b id="ai1m">--</b></div>
+  <div class="stat"><small>5 MIN CONFIRMATION</small><b id="ai5m">--</b></div>
+  <div class="stat"><small>15 MIN TREND</small><b id="ai15m">--</b></div>
+ </div>
+</div>
+
+<div class="card">
+ <h2>CE / PE TRADE PLAN</h2>
+ <div class="row">
+  <div class="stat"><small>OPTION SIDE</small><b id="aiSide">--</b></div>
+  <div class="stat"><small>STRIKE</small><b id="aiStrike">--</b></div>
+  <div class="stat"><small>ENTRY</small><b id="aiEntry">--</b></div>
+  <div class="stat"><small>STOP LOSS</small><b id="aiSL">--</b></div>
+  <div class="stat"><small>TARGET 1</small><b id="aiT1">--</b></div>
+  <div class="stat"><small>TARGET 2</small><b id="aiT2">--</b></div>
+ </div>
+ <div id="aiPlanNote" class="muted">No setup yet.</div>
+</div>
+
+<div class="card">
+ <h2>TRAILING STOP LOSS</h2>
+ <div class="row">
+  <div class="stat"><small>ACTIVE SL</small><b id="aiTrailSL">--</b></div>
+  <div class="stat"><small>STATUS</small><b id="aiTrailStatus">--</b></div>
+ </div>
+ <div id="aiTrailNote" class="muted">Waiting...</div>
+</div>
+
+</div>
   
 <script>
 const $=id=>document.getElementById(id);
@@ -670,6 +722,64 @@ setInterval(()=>{
 
  const buttons=document.querySelectorAll(".page-tabs button");
  if(buttons[page-1]) buttons[page-1].classList.add("active");
+}
+  async function loadPage3(){
+ put("aiStatus","Loading live AI data...");
+
+ try{
+  const index=$("index").value;
+
+  const [pr,ar]=await Promise.all([
+   fetch("/api/prediction?index="+index),
+   fetch("/api/analysis?index="+index)
+  ]);
+
+  const p=await pr.json();
+  const a=await ar.json();
+
+  if(!pr.ok) throw Error(p.message||"Prediction API error");
+  if(!ar.ok) throw Error(a.message||"Analysis API error");
+
+  const pred=p.prediction||{};
+  const entry=p.entry||{};
+  const plan=p.tradePlan||{};
+  const trail=p.trailing||{};
+  const trends=a.trends||{};
+
+  put("aiDirection",pred.direction||"WAIT");
+  put("aiScore",pred.score===undefined?"--":pred.score+"/100");
+  put("aiReason",
+   (pred.reasons||[]).join(" | ")||pred.summary||"--"
+  );
+
+  put("ai1m",trends["1m"]||"WAIT");
+  put("ai5m",
+   (trends["5m"]||"WAIT")+" | "+
+   (entry.fiveMinuteConfirmed?"CONFIRMED":"NOT CONFIRMED")
+  );
+  put("ai15m",trends["15m"]||"WAIT");
+
+  put("aiSide",plan.optionSide||"WAIT");
+  put("aiStrike",plan.strike);
+  put("aiEntry",fmt(plan.entry));
+  put("aiSL",fmt(plan.stopLoss));
+  put("aiT1",fmt(plan.target1));
+  put("aiT2",fmt(plan.target2));
+
+  put("aiPlanNote",plan.note||entry.reason||"No valid setup.");
+
+  put("aiTrailSL",fmt(trail.activeSL));
+  put("aiTrailStatus",trail.exitStatus||trail.mode||"INACTIVE");
+  put("aiTrailNote",trail.note||"--");
+
+  put("aiStatus",
+   "CONNECTED | "+p.index+" | Updated: "+
+   new Date().toLocaleTimeString()
+  );
+
+ }catch(e){
+  put("aiStatus","ERROR: "+e.message);
+ }
 }
 </script>
 </body>
