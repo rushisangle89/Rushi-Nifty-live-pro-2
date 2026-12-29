@@ -34,9 +34,32 @@ td:first-child,th:first-child{text-align:center}
 </style>
 </head>
 <body>
+  .page-tabs{
+ display:flex;
+ gap:8px;
+ margin:15px 0;
+}
+.page-tabs button{
+ flex:1;
+ padding:12px 5px;
+ font-weight:bold;
+}
+.page-tabs button.active{
+ background:#087cba;
+ border:1px solid #35c9ff;
+}
+.page-section{display:none}
+.page-section.active{display:block}
 
 <h1>RUSHI NIFTY LIVE PRO</h1>
 <div class="muted">LIVE MARKET • OPTION CHAIN • TECHNICAL ANALYSIS</div>
+ <div class="page-tabs">
+ <button class="active" onclick="showPage(1)">PAGE 1</button>
+ <button onclick="showPage(2)">PAGE 2</button>
+ <button onclick="showPage(3)">PAGE 3</button>
+</div>
+
+<div id="page1" class="page-section active">
 
 <div class="card">
  <div class="row">
@@ -163,7 +186,9 @@ td:first-child,th:first-child{text-align:center}
  </div>
  <div class="section-note" id="depthNote">Full five-level depth requires WebSocket connection.</div>
 </div>
+</div>
 
+<div id="page2" class="page-section">
 <div class="card">
  <h2>TECHNICAL ANALYSIS</h2>
  <div class="row">
