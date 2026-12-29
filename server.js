@@ -988,9 +988,6 @@ app.get("/api/analysis", async (req, res) => {
         "15m": structure15.trend,
         "5m": structure5.trend
       },
-
-      lastHour: hour,
-      oiBuildup,
             candles: {
         "1m": candles.slice(-500),
         "5m": candles5.slice(-300),
