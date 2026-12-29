@@ -6,6 +6,22 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>RUSHI NIFTY LIVE PRO</title>
 <style>
+  .page-tabs{
+ display:flex;
+ gap:8px;
+ margin:15px 0;
+}
+.page-tabs button{
+ flex:1;
+ padding:12px 5px;
+ font-weight:bold;
+}
+.page-tabs button.active{
+ background:#087cba;
+ border:1px solid #35c9ff;
+}
+.page-section{display:none}
+.page-section.active{display:block}
 *{box-sizing:border-box}
 body{margin:0;padding:12px;background:#080d18;color:#e8edf7;font-family:Arial}
 h1{font-size:22px;color:#35c9ff;margin:5px 0}
@@ -34,22 +50,6 @@ td:first-child,th:first-child{text-align:center}
 </style>
 </head>
 <body>
-  .page-tabs{
- display:flex;
- gap:8px;
- margin:15px 0;
-}
-.page-tabs button{
- flex:1;
- padding:12px 5px;
- font-weight:bold;
-}
-.page-tabs button.active{
- background:#087cba;
- border:1px solid #35c9ff;
-}
-.page-section{display:none}
-.page-section.active{display:block}
 
 <h1>RUSHI NIFTY LIVE PRO</h1>
 <div class="muted">LIVE MARKET • OPTION CHAIN • TECHNICAL ANALYSIS</div>
