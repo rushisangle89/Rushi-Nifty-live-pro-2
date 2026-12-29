@@ -7,6 +7,7 @@ const protobuf = require("protobufjs");
 const app = express();
 const PORT = process.env.PORT || 3000;
 const TOKEN = process.env.UPSTOX_ACCESS_TOKEN;
+console.log("TOKEN CHECK:", Boolean(TOKEN), "LENGTH:", TOKEN?.length || 0);
 
 app.use(express.json());
 app.use(express.static(path.join(__dirname, "public")));
