@@ -385,38 +385,6 @@ function getAllOrderBlocks(analysis, ltp) {
   const priceInsideZone = number(ltp) <= ob.high &&
     number(ltp) >= ob.low;
 
-  return {
-    status: retested || priceInsideZone ? "MITIGATED" : "FRESH",
-    type: ob.type,
-    timeframe,
-    zone: {
-      high: ob.high,
-      low: ob.low
-    },
-    formedAt: ob.formedAt,
-    impulseAt: ob.impulseAt,
-    retested,
-    priceInsideZone,
-    method: "OHLC_PRICE_ACTION",
-    volumeConfirmed: false
-  };
-}
-
-function getAllOrderBlocks(analysis, ltp) {
-  const result = {};
-
-  for (const tf of ["1m", "5m", "15m"]) {
-    const data = getTimeframeCandles(analysis, tf);
-
-    result[tf] = {
-      source: data.source,
-      candlesAvailable: data.candles.length,
-      orderBlock: findOrderBlock(data.candles, tf, ltp)
-    };
-  }
-
-  return result;
-}
 
 // -------------------- SMC: FVG --------------------
 
