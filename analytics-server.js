@@ -383,7 +383,6 @@ function getAllOrderBlocks(analysis, ltp) {
   );
 
   const priceInsideZone = number(ltp) <= ob.high &&
-    number(ltp) >= ob.low;
 
 
 // -------------------- SMC: FVG --------------------
