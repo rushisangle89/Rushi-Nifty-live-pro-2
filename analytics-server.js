@@ -313,11 +313,14 @@ function getAllOrderBlocks(analysis, ltp) {
 
 // -------------------- SMC: FVG --------------------
 
+
 function findFVG(candles, timeframe) {
   if (!Array.isArray(candles) || candles.length < 3) {
     return {
       status: "INSUFFICIENT_DATA",
-      timeframe
+      timeframe,
+      latest: null,
+      count: 0
     };
   }
 
@@ -328,38 +331,130 @@ function findFVG(candles, timeframe) {
     const first = data[i - 2];
     const third = data[i];
 
-    // Bullish Fair Value Gap
+    let gap = null;
+
+    // Bullish FVG
     if (number(third.low) > number(first.high)) {
-      found.push({
+      gap = {
         type: "BULLISH",
         zone: {
           high: number(third.low),
           low: number(first.high)
         },
         formedAt: third.time
-      });
+      };
     }
 
-    // Bearish Fair Value Gap
+    // Bearish FVG
     if (number(third.high) < number(first.low)) {
-      found.push({
+      gap = {
         type: "BEARISH",
         zone: {
           high: number(first.low),
           low: number(third.high)
         },
         formedAt: third.time
-      });
+      };
     }
+
+    if (!gap) continue;
+
+    let mitigated = false;
+    let invalidated = false;
+    let mitigatedAt = null;
+    let invalidatedAt = null;
+
+    // Check candles after FVG formation
+    for (let j = i + 1; j < data.length; j++) {
+      const candle = data[j];
+
+      const candleHigh = number(candle.high);
+      const candleLow = number(candle.low);
+      const candleClose = number(candle.close);
+
+      if (gap.type === "BULLISH") {
+
+        // Close below lower boundary
+        if (candleClose < gap.zone.low) {
+          invalidated = true;
+          invalidatedAt = candle.time;
+          break;
+        }
+
+        // Price enters FVG zone
+        if (
+          candleLow <= gap.zone.high &&
+          candleHigh >= gap.zone.low
+        ) {
+          mitigated = true;
+
+          if (!mitigatedAt) {
+            mitigatedAt = candle.time;
+          }
+        }
+
+      } else {
+
+        // Close above upper boundary
+        if (candleClose > gap.zone.high) {
+          invalidated = true;
+          invalidatedAt = candle.time;
+          break;
+        }
+
+        // Price enters FVG zone
+        if (
+          candleHigh >= gap.zone.low &&
+          candleLow <= gap.zone.high
+        ) {
+          mitigated = true;
+
+          if (!mitigatedAt) {
+            mitigatedAt = candle.time;
+          }
+        }
+      }
+    }
+
+    gap.status = invalidated
+      ? "INVALIDATED"
+      : mitigated
+        ? "MITIGATED"
+        : "FRESH";
+
+    gap.mitigated = mitigated;
+    gap.invalidated = invalidated;
+    gap.mitigatedAt = mitigatedAt;
+    gap.invalidatedAt = invalidatedAt;
+
+    found.push(gap);
   }
 
+  const active = found.filter(
+    gap => gap.status !== "INVALIDATED"
+  );
+
+  const latest = active.length
+    ? active[active.length - 1]
+    : null;
+
   return {
-    status: found.length ? "FOUND" : "NOT_FOUND",
+    status: latest
+      ? "FOUND"
+      : found.length
+        ? "ALL_INVALIDATED"
+        : "NOT_FOUND",
+
     timeframe,
-    latest: found.length ? found[found.length - 1] : null,
-    count: found.length
+    latest,
+    count: found.length,
+    activeCount: active.length,
+    invalidatedCount: found.filter(
+      gap => gap.status === "INVALIDATED"
+    ).length
   };
 }
+
     
 // -------------------- SMC: LIQUIDITY SWEEP --------------------
 
