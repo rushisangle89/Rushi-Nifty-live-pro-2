@@ -1245,11 +1245,6 @@ app.get("/api/prediction", async (req, res) => {
 /* ================= END PAGE 3 PREDICTION API ================= */
 
 
-/* PAGE ROUTE */
-app.get("*", (req, res) => {
-  res.sendFile(path.join(__dirname, "public", "index.html"));
-});
-
 let marketSocket = null;
 let marketFeedStatus = "DISCONNECTED";
 let liveMarketData = {};
@@ -1402,6 +1397,11 @@ app.get("/api/scanner-10s", (req, res) => {
     timeframe: "10 seconds",
     data: result
   });
+});
+
+/* PAGE ROUTE */
+app.get("*", (req, res) => {
+  res.sendFile(path.join(__dirname, "public", "index.html"));
 });
 
 app.listen(PORT, () => {
