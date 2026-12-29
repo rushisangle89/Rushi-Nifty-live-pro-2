@@ -311,9 +311,6 @@ function getAllOrderBlocks(analysis, ltp) {
   return result;
 }
 
-  const start = Math.max(1, candles.length - 30);
-  const candidates = [];
-
   for (let i = start; i < candles.length - 1; i++) {
     const current = candles[i];
     const previous = candles[i - 1];
