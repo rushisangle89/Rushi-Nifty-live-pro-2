@@ -283,7 +283,7 @@ td:first-child,th:first-child{text-align:center}
  <br>Auto Refresh Dashboard
  <br><span id="footerTime">Waiting...</span>
 </div>
-
+  
 <script>
 const $=id=>document.getElementById(id);
 const n=v=>Number(v)||0;
@@ -656,6 +656,21 @@ setInterval(loadAnalysis,10000);
 setInterval(()=>{
  put("footerTime","Dashboard refreshed: "+new Date().toLocaleTimeString());
 },2500);
+  function showPage(page){
+ document.querySelectorAll(".page-section").forEach(el=>{
+  el.classList.remove("active");
+ });
+
+ document.querySelectorAll(".page-tabs button").forEach(el=>{
+  el.classList.remove("active");
+ });
+
+ const selected=document.getElementById("page"+page);
+ if(selected) selected.classList.add("active");
+
+ const buttons=document.querySelectorAll(".page-tabs button");
+ if(buttons[page-1]) buttons[page-1].classList.add("active");
+}
 </script>
 </body>
 </html>
