@@ -7,8 +7,41 @@ app.use(express.json());
 const PORT = process.env.PORT || 3001;
 const MAIN_API_URL = (process.env.MAIN_API_URL || "").replace(/\/$/, "");
 
-const HISTORY = [];
-const MAX_HISTORY = 100;
+// -------------------- DAILY PERFORMANCE TRACKER --------------------
+
+const DAILY_SIGNALS = [];
+const MAX_DAILY_SIGNALS = 500;
+
+const ACTIVE_SIGNAL_BY_INDEX = new Map();
+
+let ACTIVE_DAY = null;
+
+function getIndiaDate() {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kolkata"
+  }).format(new Date());
+}
+
+function resetDailyTracker() {
+  const today = getIndiaDate();
+
+  if (ACTIVE_DAY !== today) {
+    DAILY_SIGNALS.length = 0;
+    ACTIVE_SIGNAL_BY_INDEX.clear();
+    ACTIVE_DAY = today;
+  }
+}
+
+function getDurationMinutes(start, end) {
+  if (!start || !end) return null;
+
+  const diff = new Date(end).getTime() -
+               new Date(start).getTime();
+
+  if (!Number.isFinite(diff) || diff < 0) return null;
+
+  return Number((diff / 60000).toFixed(1));
+}
 
 const CONFIG = {
   maxCandleAgeMinutes: 3,
