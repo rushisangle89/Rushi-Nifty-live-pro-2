@@ -565,22 +565,75 @@ function calculateScore(analysis) {
   };
 }
 
+
 function analyzeMarket(analysis, chain, index) {
   const spot = number(analysis.ltp);
   const trends = analysis.trends || {};
   const indicators = analysis.indicators || {};
+  const structure = analysis.marketStructure || {};
 
   const orderBlocks = getAllOrderBlocks(analysis, spot);
-
   const smc = {};
+  const confluence = {
+    bullish: 0,
+    bearish: 0,
+    bullishReasons: [],
+    bearishReasons: [],
+    timeframe: {}
+  };
 
   for (const tf of ["1m", "5m", "15m"]) {
     const data = getTimeframeCandles(analysis, tf);
+    const fvg = findFVG(data.candles, tf);
+    const liquiditySweep = findLiquiditySweep(data.candles, tf);
+    const ob = orderBlocks[tf].orderBlock;
 
-    smc[tf] = {
-      fvg: findFVG(data.candles, tf),
-      liquiditySweep: findLiquiditySweep(data.candles, tf)
-    };
+    smc[tf] = { fvg, liquiditySweep };
+
+    let bull = 0;
+    let bear = 0;
+
+    if (ob.status === "FRESH" || ob.status === "MITIGATED") {
+      if (ob.type === "BULLISH") bull += 2;
+      if (ob.type === "BEARISH") bear += 2;
+    }
+
+    if (fvg.latest) {
+      if (fvg.latest.type === "BULLISH") bull += 1;
+      if (fvg.latest.type === "BEARISH") bear += 1;
+    }
+
+    if (liquiditySweep.status === "SWEEP_DETECTED") {
+      if (liquiditySweep.type === "SELL_SIDE_LIQUIDITY") bull += 2;
+      if (liquiditySweep.type === "BUY_SIDE_LIQUIDITY") bear += 2;
+    }
+
+    if (trends[tf] === "BULLISH") bull += 1;
+    if (trends[tf] === "BEARISH") bear += 1;
+
+    confluence.timeframe[tf] = { bullish: bull, bearish: bear };
+    confluence.bullish += bull;
+    confluence.bearish += bear;
+  }
+
+  if (structure.bos === "BULLISH BOS") {
+    confluence.bullish += 2;
+    confluence.bullishReasons.push("Bullish BOS");
+  }
+
+  if (structure.bos === "BEARISH BOS") {
+    confluence.bearish += 2;
+    confluence.bearishReasons.push("Bearish BOS");
+  }
+
+  if (structure.choch === "BULLISH CHoCH") {
+    confluence.bullish += 2;
+    confluence.bullishReasons.push("Bullish CHoCH");
+  }
+
+  if (structure.choch === "BEARISH CHoCH") {
+    confluence.bearish += 2;
+    confluence.bearishReasons.push("Bearish CHoCH");
   }
 
   const score = calculateScore(analysis);
@@ -598,21 +651,26 @@ function analyzeMarket(analysis, chain, index) {
   const latestCandle = analysis.currentCandle ||
     analysis.lastHour?.candles?.slice(-1)[0];
 
-  const freshCandle = latestCandle &&
-    candleAgeMinutes(latestCandle) <= CONFIG.maxCandleAgeMinutes;
+  const freshCandle = Boolean(
+    latestCandle &&
+    candleAgeMinutes(latestCandle) >= 0 &&
+    candleAgeMinutes(latestCandle) <= CONFIG.maxCandleAgeMinutes
+  );
 
   const expiry = expiryCheck(chain.expiry);
   const marketOpen = isMarketOpen();
 
-  let signal = "WAIT";
   let direction = "NEUTRAL";
+  let signal = "WAIT";
   let selectedOption = null;
 
-  if (alignedBull) {
+  if (alignedBull && confluence.bullish > confluence.bearish) {
     direction = "BULLISH";
-    selectedOption = selectOption(chain, direction, spot);
-  } else if (alignedBear) {
+  } else if (alignedBear && confluence.bearish > confluence.bullish) {
     direction = "BEARISH";
+  }
+
+  if (direction !== "NEUTRAL") {
     selectedOption = selectOption(chain, direction, spot);
   }
 
@@ -638,16 +696,24 @@ function analyzeMarket(analysis, chain, index) {
     ? Math.round(Math.max(score.bull, score.bear) / total * 100)
     : 0;
 
+  const confluenceTotal = confluence.bullish + confluence.bearish;
+  const confluencePercent = confluenceTotal
+    ? Math.round(
+        Math.max(confluence.bullish, confluence.bearish) /
+        confluenceTotal * 100
+      )
+    : 0;
+
   const result = {
     status: "success",
-    engine: "RUSHI NIFTY PRO MAX V3.1",
+    engine: "RUSHI NIFTY PRO MAX V4 SMC CONFLUENCE",
     index,
     timestamp: new Date().toISOString(),
     marketOpen,
     spot,
     trends,
     indicators,
-    marketStructure: analysis.marketStructure || {},
+    marketStructure: structure,
     oiBuildup: analysis.oiBuildup || {},
     optionChainSummary: {
       expiry: chain.expiry,
@@ -656,7 +722,15 @@ function analyzeMarket(analysis, chain, index) {
     },
     smc: {
       orderBlocks,
-      priceAction: smc
+      priceAction: smc,
+      confluence: {
+        bullish: confluence.bullish,
+        bearish: confluence.bearish,
+        strength: confluencePercent,
+        timeframe: confluence.timeframe,
+        bullishReasons: confluence.bullishReasons,
+        bearishReasons: confluence.bearishReasons
+      }
     },
     score: {
       bullish: score.bull,
@@ -669,12 +743,12 @@ function analyzeMarket(analysis, chain, index) {
       signal,
       selectedOption,
       reason: signal === "WAIT"
-        ? "Market, timeframe, expiry, candle freshness किंवा option quote filters पूर्ण नाहीत."
-        : "Three timeframes aligned and validation filters passed."
+        ? "Market, trend alignment, SMC confluence किंवा validation filters पूर्ण नाहीत."
+        : "Trend alignment and validation filters passed."
     },
     validation: {
       allTimeframesAligned: alignedBull || alignedBear,
-      freshCandle: Boolean(freshCandle),
+      freshCandle,
       candleAgeMinutes: latestCandle
         ? Number(candleAgeMinutes(latestCandle).toFixed(2))
         : null,
@@ -684,8 +758,8 @@ function analyzeMarket(analysis, chain, index) {
       marketOpen
     },
     warnings: [
-      "Directional strength is a rule-based score, not a win probability.",
-      "Order Blocks, FVG and liquidity sweeps are OHLC price-action estimates.",
+      "Confluence is a rule-based technical score, not a win probability.",
+      "OB, FVG and liquidity sweep are OHLC price-action estimates.",
       "Volume confirmation is unavailable when candle volume is zero.",
       "Signals are for manual review; no automatic orders are placed."
     ]
