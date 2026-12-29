@@ -960,14 +960,20 @@ if (ready && direction === "BEARISH") {
       directionalStrength: scorePercent,
       notWinProbability: true
     },
-    decision: {
-      direction,
-      signal,
-      selectedOption,
-      reason: signal === "WAIT"
-        ? "Market, trend alignment, SMC confluence किंवा validation filters पूर्ण नाहीत."
-        : "Trend alignment and validation filters passed."
-    },
+    
+decision: {
+  direction,
+  signal,
+  selectedOption,
+  entryPlan,
+  entryZone,
+  priceInEntryZone,
+  selectedTimeframe: selectedTF,
+  reason: signal === "WAIT"
+    ? "Entry zone किंवा आवश्यक market validation पूर्ण नाही."
+    : "SMC Entry Zone and validation filters passed."
+},
+
     validation: {
       allTimeframesAligned: alignedBull || alignedBear,
       freshCandle,
