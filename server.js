@@ -1360,6 +1360,49 @@ app.get("/api/live-feed", (req, res) => {
     data: liveMarketData
   });
 });
+app.get("/api/scanner-10s", (req, res) => {
+  const now = Date.now();
+  const result = {};
+
+  for (const [key, ticks] of Object.entries(liveTickHistory)) {
+    const recent = ticks.filter(
+      t => now - t.timestamp <= 10000
+    );
+
+    if (recent.length < 2) {
+      result[key] = {
+        signal: "WAIT",
+        reason: "Not enough live ticks"
+      };
+      continue;
+    }
+
+    const first = recent[0].ltp;
+    const last = recent[recent.length - 1].ltp;
+    const change = last - first;
+    const changePercent = (change / first) * 100;
+
+    let signal = "WAIT";
+
+    if (change > 0) signal = "BUY";
+    if (change < 0) signal = "SELL";
+
+    result[key] = {
+      signal,
+      firstPrice: first,
+      currentPrice: last,
+      change: Number(change.toFixed(2)),
+      changePercent: Number(changePercent.toFixed(4)),
+      ticks: recent.length
+    };
+  }
+
+  res.json({
+    status: "success",
+    timeframe: "10 seconds",
+    data: result
+  });
+});
 
 app.listen(PORT, () => {
   console.log("RUSHI NIFTY LIVE PRO running on port " + PORT);
