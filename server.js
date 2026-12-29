@@ -1132,7 +1132,22 @@ app.get("/api/prediction", async (req, res) => {
 
     let state = predictionState.get(index) || { side: null, initialSL: null, activeSL: null, best: null, exitStatus: "NO ACTIVE SETUP" };
     if (signal === "WAIT") {
-      if (!state.side) state = { side:null, initialSL:null, activeSL:null, best:null, exitStatus:"NO ACTIVE SETUP" };
+  state = {
+    side: null,
+    initialSL: null,
+    activeSL: null,
+    best: null,
+    exitStatus: "NO ACTIVE SETUP"
+  };
+} else if (state.side !== signal) {
+  state = {
+    side: signal,
+    initialSL,
+    activeSL: initialSL,
+    best: quote.ltp,
+    exitStatus: "MONITORING"
+  };
+} else if (fiveMinuteConfirmed && distance) {SETUP" };
     } else if (state.side !== signal) {
       state = { side:signal, initialSL, activeSL:initialSL, best:quote.ltp, exitStatus:"MONITORING" };
     } else if (fiveMinuteConfirmed && distance) {
