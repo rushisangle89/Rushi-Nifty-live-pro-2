@@ -928,7 +928,7 @@ if (ready && direction === "BEARISH") {
 
   const result = {
     status: "success",
-    engine: "RUSHI NIFTY PRO MAX V4 SMC CONFLUENCE",
+    engine: "RUSHI NIFTY PRO MAX V5 SMC ENTRY",
     index,
     timestamp: new Date().toISOString(),
     marketOpen,
