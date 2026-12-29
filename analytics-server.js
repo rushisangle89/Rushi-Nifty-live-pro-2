@@ -42,6 +42,8 @@ function getDurationMinutes(start, end) {
 
   return Number((diff / 60000).toFixed(1));
 }
+const HISTORY = [];
+const MAX_HISTORY = 100;
 
 const CONFIG = {
   maxCandleAgeMinutes: 3,
