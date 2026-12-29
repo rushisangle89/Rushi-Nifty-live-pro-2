@@ -156,16 +156,160 @@ function getTimeframeCandles(analysis, timeframe) {
   };
 }
 
-// -------------------- SMC: ORDER BLOCK --------------------
+
+// -------------------- ADVANCED SMC V4: ORDER BLOCK --------------------
 
 function findOrderBlock(candles, timeframe, ltp) {
-  if (!Array.isArray(candles) || candles.length < 5) {
+  if (!Array.isArray(candles) || candles.length < 20) {
     return {
       status: "INSUFFICIENT_DATA",
       timeframe,
-      message: "Order Block साठी पुरेसे candles उपलब्ध नाहीत."
+      message: "Advanced OB साठी किमान 20 candles आवश्यक आहेत."
     };
   }
+
+  const data = candles.filter(validCandle);
+  if (data.length < 20) {
+    return { status: "INSUFFICIENT_DATA", timeframe };
+  }
+
+  const candidates = [];
+  const start = Math.max(5, data.length - 150);
+
+  for (let i = start; i < data.length - 1; i++) {
+    const impulse = data[i];
+    const previous = data[i - 1];
+
+    const open = number(impulse.open);
+    const close = number(impulse.close);
+    const high = number(impulse.high);
+    const low = number(impulse.low);
+    const body = Math.abs(close - open);
+
+    const recent = data.slice(Math.max(0, i - 10), i);
+    const averageBody = recent.reduce(
+      (sum, c) => sum + Math.abs(number(c.close) - number(c.open)), 0
+    ) / Math.max(recent.length, 1);
+
+    if (!averageBody || body < averageBody * 1.5) continue;
+
+    const structure = data.slice(Math.max(0, i - 5), i);
+
+    const previousHigh = Math.max(...structure.map(c => number(c.high)));
+    const previousLow = Math.min(...structure.map(c => number(c.low)));
+
+    const bullishBreak = close > open && close > previousHigh;
+    const bearishBreak = close < open && close < previousLow;
+
+    if (!bullishBreak && !bearishBreak) continue;
+
+    const bullishOB =
+      bullishBreak &&
+      number(previous.close) < number(previous.open);
+
+    const bearishOB =
+      bearishBreak &&
+      number(previous.close) > number(previous.open);
+
+    if (!bullishOB && !bearishOB) continue;
+
+    const obHigh = number(previous.high);
+    const obLow = number(previous.low);
+
+    if (obHigh <= obLow) continue;
+
+    const laterCandles = data.slice(i + 1);
+
+    const subsequentRetest = laterCandles.some(c =>
+      number(c.low) <= obHigh &&
+      number(c.high) >= obLow
+    );
+
+    const fullyInvalidated = laterCandles.some(c =>
+      bullishOB
+        ? number(c.close) < obLow
+        : number(c.close) > obHigh
+    );
+
+    const price = number(ltp);
+    const priceInsideZone =
+      price > 0 && price >= obLow && price <= obHigh;
+
+    const status = fullyInvalidated
+      ? "INVALIDATED"
+      : subsequentRetest || priceInsideZone
+        ? "MITIGATED"
+        : "FRESH";
+
+    const impulseRange = high - low;
+    const bodyStrength = impulseRange > 0
+      ? Number((body / impulseRange).toFixed(2))
+      : 0;
+
+    candidates.push({
+      type: bullishOB ? "BULLISH" : "BEARISH",
+      high: obHigh,
+      low: obLow,
+      formedAt: previous.time,
+      impulseAt: impulse.time,
+      impulseIndex: i,
+      status,
+      retested: subsequentRetest,
+      priceInsideZone,
+      bodyStrength,
+      structureBreak: bullishOB ? "BULLISH_BOS" : "BEARISH_BOS"
+    });
+  }
+
+  const validCandidates = candidates.filter(
+    ob => ob.status !== "INVALIDATED"
+  );
+
+  if (!validCandidates.length) {
+    return {
+      status: "NOT_FOUND",
+      timeframe,
+      candidatesFound: candidates.length
+    };
+  }
+
+  const ob = validCandidates[validCandidates.length - 1];
+
+  return {
+    status: ob.status,
+    type: ob.type,
+    timeframe,
+    zone: {
+      high: ob.high,
+      low: ob.low
+    },
+    formedAt: ob.formedAt,
+    impulseAt: ob.impulseAt,
+    retested: ob.retested,
+    priceInsideZone: ob.priceInsideZone,
+    bodyStrength: ob.bodyStrength,
+    structureBreak: ob.structureBreak,
+    candidatesFound: candidates.length,
+    method: "ADVANCED_OHLC_PRICE_ACTION",
+    volumeConfirmed: false
+  };
+}
+
+function getAllOrderBlocks(analysis, ltp) {
+  const result = {};
+
+  for (const tf of ["1m", "5m", "15m"]) {
+    const data = getTimeframeCandles(analysis, tf);
+
+    result[tf] = {
+      source: data.source,
+      candlesAvailable: data.candles.length,
+      orderBlock: findOrderBlock(data.candles, tf, ltp)
+    };
+  }
+
+  return result;
+}
 
   const start = Math.max(1, candles.length - 30);
   const candidates = [];
