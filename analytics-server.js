@@ -45,6 +45,42 @@ function getDurationMinutes(start, end) {
 function createSignalId(index, timestamp) {
   return `${index}_${new Date(timestamp).getTime()}`;
 }
+function createDailySignal(result) {
+  const plan = result?.decision?.entryPlan;
+
+  if (
+    !plan ||
+    !["BUY CE", "BUY PE"].includes(result?.decision?.signal)
+  ) {
+    return null;
+  }
+
+  const timestamp = result.timestamp || new Date().toISOString();
+
+  return {
+    id: createSignalId(result.index, timestamp),
+    index: result.index,
+    signal: result.decision.signal,
+    timeframe: result.decision.selectedTimeframe,
+    entry: Number(plan.entry),
+    originalSL: Number(plan.stopLoss),
+    activeSL: Number(plan.stopLoss),
+    target1: Number(plan.targets.target1),
+    target2: Number(plan.targets.target2),
+    signalTime: timestamp,
+    t1Hit: false,
+    t2Hit: false,
+    slHit: false,
+    outcome: "ACTIVE",
+    t1HitTime: null,
+    t2HitTime: null,
+    slHitTime: null,
+    t1DurationMinutes: null,
+    t2DurationMinutes: null,
+    slDurationMinutes: null
+  };
+}
+
 const HISTORY = [];
 const MAX_HISTORY = 100;
 
