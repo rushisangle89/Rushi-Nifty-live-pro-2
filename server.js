@@ -1256,55 +1256,7 @@ app.get("/api/prediction", async (req, res) => {
     predictionState.set(index, state);
 ;
 
-    if (signal === "WAIT") {
-      state = {
-        side: null,
-        initialSL: null,
-        activeSL: null,
-        best: null,
-        exitStatus: "NO ACTIVE SETUP"
-      };
-    } else if (state.side !== signal) {
-      state = {
-        side: signal,
-        initialSL: initialSL,
-        activeSL: initialSL,
-        best: quote.ltp,
-        exitStatus: "MONITORING"
-      };
-    } else if (fiveMinuteConfirmed && distance) {
-      if (signal === "BUY CE") {
-        state.best = Math.max(
-          Number(state.best || quote.ltp),
-          quote.ltp
-        );
-
-        state.activeSL = Math.max(
-          Number(state.activeSL || initialSL),
-          state.best - distance
-        );
-
-        if (quote.ltp <= state.activeSL) {
-          state.exitStatus = "EXIT: TRAILING SL LEVEL REACHED";
-        }
-      } else {
-        state.best = Math.min(
-          Number(state.best || quote.ltp),
-          quote.ltp
-        );
-
-        state.activeSL = Math.min(
-          Number(state.activeSL || initialSL),
-          state.best + distance
-        );
-
-        if (quote.ltp >= state.activeSL) {
-          state.exitStatus = "EXIT: TRAILING SL LEVEL REACHED";
-        }
-      }
-    }
-
-    predictionState.set(index, state);
+    
     
     res.json({
       status:"success", index:INDEXES[index].name, spot:quote.ltp,
