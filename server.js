@@ -1156,13 +1156,105 @@ app.get("/api/prediction", async (req, res) => {
     const target1 = entry === null ? null : signal === "BUY CE" ? entry+distance : entry-distance;
     const target2 = entry === null ? null : signal === "BUY CE" ? entry+distance*1.8 : entry-distance*1.8;
 
-        let state = predictionState.get(index) || {
-      side: null,
-      initialSL: null,
-      activeSL: null,
-      best: null,
-      exitStatus: "NO ACTIVE SETUP"
-    };
+        
+    let state = predictionState.get(index) || null;
+
+    function createLockedTrade() {
+      return {
+        side: signal,
+        strike: atm ? Number(atm.strike_price) : null,
+        entry: quote.ltp,
+        initialSL,
+        activeSL: initialSL,
+        target1,
+        target2,
+        distance,
+        best: quote.ltp,
+        target1Hit: false,
+        completed: false,
+        readyForNewSignal: false,
+        exitStatus: "MONITORING",
+        createdAt: Date.now()
+      };
+    }
+
+    // First valid signal
+    if (!state && signal !== "WAIT") {
+      state = createLockedTrade();
+    }
+
+    // Completed trade: wait for a fresh signal
+    else if (state && state.completed) {
+      if (signal === "WAIT") {
+        state.readyForNewSignal = true;
+      } else if (state.readyForNewSignal && signal !== "WAIT") {
+        state = createLockedTrade();
+      }
+    }
+
+    // Existing trade: never overwrite its entry or targets
+    else if (state && !state.completed) {
+
+      const isCE = state.side === "BUY CE";
+
+      // Update best favorable price
+      if (isCE) {
+        state.best = Math.max(state.best, quote.ltp);
+      } else {
+        state.best = Math.min(state.best, quote.ltp);
+      }
+
+      // Update trailing SL only in favorable direction
+      if (fiveMinuteConfirmed && state.distance > 0) {
+        if (isCE) {
+          state.activeSL = Math.max(
+            state.activeSL,
+            state.best - state.distance
+          );
+        } else {
+          state.activeSL = Math.min(
+            state.activeSL,
+            state.best + state.distance
+          );
+        }
+      }
+
+      // Target 1 milestone
+      if (!state.target1Hit) {
+        if (
+          (isCE && quote.ltp >= state.target1) ||
+          (!isCE && quote.ltp <= state.target1)
+        ) {
+          state.target1Hit = true;
+          state.exitStatus = "T1 HIT - RUNNING TO T2";
+        }
+      }
+
+      // Stop loss hit
+      if (
+        (isCE && quote.ltp <= state.activeSL) ||
+        (!isCE && quote.ltp >= state.activeSL)
+      ) {
+        state.completed = true;
+        state.exitStatus = "SL HIT - TRADE COMPLETE";
+      }
+
+      // Target 2 hit
+      else if (
+        (isCE && quote.ltp >= state.target2) ||
+        (!isCE && quote.ltp <= state.target2)
+      ) {
+        state.completed = true;
+        state.exitStatus = "T2 HIT - TRADE COMPLETE";
+      }
+
+      else if (!state.target1Hit) {
+        state.exitStatus = "MONITORING";
+      }
+    }
+
+    predictionState.set(index, state);
+;
 
     if (signal === "WAIT") {
       state = {
@@ -1223,20 +1315,33 @@ app.get("/api/prediction", async (req, res) => {
           (fiveMinuteConfirmed ? "1-minute early signal with 5-minute trend confirmation." : "1-minute early signal; 5-minute confirmation pending."),
         fiveMinuteConfirmed
       },
-      tradePlan:{
-        optionSide:signal,
-        strike:atm ? Number(atm.strike_price) : null,
-        cePremium:ce.ltp, pePremium:pe.ltp,
-        entry, stopLoss:initialSL, target1, target2,
-        note:signal === "WAIT" ? "No valid setup. Do not force a trade." :
-          "Entry/SL/targets shown here are INDEX points, not option premium. Use option premium and spread checks before any real order."
+      
+      tradePlan: {
+        optionSide: state?.side || "WAIT",
+        strike: state?.strike ?? null,
+        cePremium: ce.ltp,
+        pePremium: pe.ltp,
+        entry: state?.entry ?? null,
+        stopLoss: state?.initialSL ?? null,
+        target1: state?.target1 ?? null,
+        target2: state?.target2 ?? null,
+        target1Hit: state?.target1Hit || false,
+        completed: state?.completed || false,
+        status: state?.exitStatus || "NO ACTIVE SETUP",
+        note: "Entry/SL/targets are locked index points, not option premium."
       },
-      trailing:{
-        initialSL:state.initialSL, activeSL:state.activeSL,
-        mode:state.side && fiveMinuteConfirmed ? "5M CONFIRMED - TRAILING" : state.side ? "INITIAL SL - WAITING 5M" : "INACTIVE",
-        exitStatus:state.exitStatus,
-        note:"Alert calculation only. No broker order is placed or modified. State is in server memory."
+
+      
+      trailing: {
+        initialSL: state?.initialSL ?? null,
+        activeSL: state?.activeSL ?? null,
+        mode: state && !state.completed
+          ? "LOCKED TRADE - TRAILING"
+          : "INACTIVE",
+        exitStatus: state?.exitStatus || "NO ACTIVE SETUP",
+        note: "Alert calculation only. No broker order is placed or modified. State is in server memory."
       },
+
       dataQuality:{
         candleCount:candles.length, fiveMinuteCandleCount:c5.length,
         fifteenMinuteCandleCount:c15.length,
