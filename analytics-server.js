@@ -692,6 +692,114 @@ function selectOption(chain, direction, spot) {
   return candidates[0] || null;
 }
 
+
+function detectEarlyMomentum(candles, atr) {
+  const data = (candles || []).filter(validCandle);
+
+  if (data.length < 7) {
+    return {
+      bullish: false,
+      bearish: false,
+      breakout: false,
+      strength: 0,
+      reason: "Insufficient 1m candles"
+    };
+  }
+
+  const last = data[data.length - 1];
+  const previous = data.slice(-7, -1);
+
+  const previousHigh = Math.max(
+    ...previous.map(c => number(c.high))
+  );
+
+  const previousLow = Math.min(
+    ...previous.map(c => number(c.low))
+  );
+
+  const open = number(last.open);
+  const close = number(last.close);
+  const high = number(last.high);
+  const low = number(last.low);
+
+  const range = high - low;
+  const body = Math.abs(close - open);
+
+  if (range <= 0) {
+    return {
+      bullish: false,
+      bearish: false,
+      breakout: false,
+      strength: 0,
+      reason: "Invalid candle range"
+    };
+  }
+
+  const bodyRatio = body / range;
+
+  const recentThree = data.slice(-3);
+
+  const bearishCloses = recentThree.filter(
+    c => number(c.close) < number(c.open)
+  ).length;
+
+  const bullishCloses = recentThree.filter(
+    c => number(c.close) > number(c.open)
+  ).length;
+
+  const atrValue = number(atr);
+  const minimumBody = atrValue > 0
+    ? atrValue * 0.20
+    : 0;
+
+  const bearishBreakout =
+    close < previousLow &&
+    close < open &&
+    bodyRatio >= 0.45 &&
+    body >= minimumBody;
+
+  const bullishBreakout =
+    close > previousHigh &&
+    close > open &&
+    bodyRatio >= 0.45 &&
+    body >= minimumBody;
+
+  const bearishContinuation =
+    close < open &&
+    bodyRatio >= 0.60 &&
+    bearishCloses >= 2 &&
+    body >= minimumBody;
+
+  const bullishContinuation =
+    close > open &&
+    bodyRatio >= 0.60 &&
+    bullishCloses >= 2 &&
+    body >= minimumBody;
+
+  const bearish = bearishBreakout || bearishContinuation;
+  const bullish = bullishBreakout || bullishContinuation;
+
+  return {
+    bullish,
+    bearish,
+    breakout: bullishBreakout || bearishBreakout,
+    strength: Number(bodyRatio.toFixed(2)),
+    previousHigh,
+    previousLow,
+    candleClose: close,
+    reason: bearishBreakout
+      ? "Bearish 1m breakdown"
+      : bullishBreakout
+        ? "Bullish 1m breakout"
+        : bearish
+          ? "Bearish momentum"
+          : bullish
+            ? "Bullish momentum"
+            : "No strong momentum"
+  };
+}
+
+
 // -------------------- MARKET ANALYSIS --------------------
 
 function expiryCheck(expiry) {
@@ -833,15 +941,59 @@ function analyzeMarket(analysis, chain, index) {
 
   const score = calculateScore(analysis);
 
-  const alignedBull =
-    trends["1m"] === "BULLISH" &&
-    trends["5m"] === "BULLISH" &&
-    trends["15m"] === "BULLISH";
+  
+const oneMinuteData = getTimeframeCandles(analysis, "1m");
 
-  const alignedBear =
-    trends["1m"] === "BEARISH" &&
-    trends["5m"] === "BEARISH" &&
-    trends["15m"] === "BEARISH";
+const momentum = detectEarlyMomentum(
+  oneMinuteData.candles,
+  indicators.atr
+);
+
+const t1 = trends["1m"];
+const t5 = trends["5m"];
+const t15 = trends["15m"];
+
+// 15m opposite trend असताना stronger confirmation आवश्यक.
+const bearishReversalConfirmed =
+  momentum.bearish &&
+  momentum.breakout &&
+  (
+    structure.bos === "BEARISH BOS" ||
+    structure.choch === "BEARISH CHoCH" ||
+    t5 === "BEARISH"
+  );
+
+const bullishReversalConfirmed =
+  momentum.bullish &&
+  momentum.breakout &&
+  (
+    structure.bos === "BULLISH BOS" ||
+    structure.choch === "BULLISH CHoCH" ||
+    t5 === "BULLISH"
+  );
+
+const alignedBear =
+  t1 === "BEARISH" &&
+  (
+    t5 === "BEARISH" ||
+    (t5 === "SIDEWAYS" && momentum.bearish)
+  ) &&
+  (
+    t15 !== "BULLISH" ||
+    bearishReversalConfirmed
+  );
+
+const alignedBull =
+  t1 === "BULLISH" &&
+  (
+    t5 === "BULLISH" ||
+    (t5 === "SIDEWAYS" && momentum.bullish)
+  ) &&
+  (
+    t15 !== "BEARISH" ||
+    bullishReversalConfirmed
+  );
+
 
   const latestCandle = analysis.currentCandle ||
     analysis.lastHour?.candles?.slice(-1)[0];
@@ -917,6 +1069,7 @@ if (expectedType) {
 }
 
 // Build entry zone from OB and overlapping FVG
+
 let entryZone = null;
 
 if (selectedOB) {
@@ -958,6 +1111,80 @@ const priceInEntryZone = Boolean(
   spot >= entryZone.low &&
   spot <= entryZone.high
 );
+
+// Breakout entry is allowed only with momentum confirmation.
+const breakoutEntry =
+  !priceInEntryZone &&
+  (
+    (direction === "BEARISH" && momentum.bearish &&
+      momentum.breakout) ||
+    (direction === "BULLISH" && momentum.bullish &&
+      momentum.breakout)
+  );
+
+let entryPlan = null;
+
+const atr = number(indicators.atr);
+
+if (priceInEntryZone && entryZone) {
+  const buffer = Math.max(atr * 0.2, 1);
+  const entry = spot;
+
+  const stopLoss = direction === "BULLISH"
+    ? entryZone.low - buffer
+    : entryZone.high + buffer;
+
+  const risk = Math.abs(entry - stopLoss);
+
+  if (risk > 0) {
+    entryPlan = {
+      unit: "INDEX_POINTS",
+      entry,
+      entryZone,
+      stopLoss,
+      targets: {
+        target1: direction === "BULLISH"
+          ? entry + risk
+          : entry - risk,
+        target2: direction === "BULLISH"
+          ? entry + risk * 2
+          : entry - risk * 2,
+        target3: direction === "BULLISH"
+          ? entry + risk * 3
+          : entry - risk * 3
+      },
+      riskReward: "1:1, 1:2, 1:3",
+      method: "SMC_ZONE_AND_ATR_BUFFER"
+    };
+  }
+} else if (breakoutEntry && atr > 0) {
+  const entry = spot;
+  const risk = Math.max(atr * 1.2, 1);
+
+  const stopLoss = direction === "BULLISH"
+    ? entry - risk
+    : entry + risk;
+
+  entryPlan = {
+    unit: "INDEX_POINTS",
+    entry,
+    entryZone: null,
+    stopLoss,
+    targets: {
+      target1: direction === "BULLISH"
+        ? entry + risk
+        : entry - risk,
+      target2: direction === "BULLISH"
+        ? entry + risk * 2
+        : entry - risk * 2,
+      target3: direction === "BULLISH"
+        ? entry + risk * 3
+        : entry - risk * 3
+    },
+    riskReward: "1:1, 1:2, 1:3",
+    method: "CONFIRMED_BREAKOUT_ATR"
+  };
+}
 
 // Calculate index-point entry, SL and targets
 let entryPlan = null;
@@ -1074,17 +1301,29 @@ decision: {
     : "SMC Entry Zone and validation filters passed."
 },
 
-    validation: {
-      allTimeframesAligned: alignedBull || alignedBear,
-      freshCandle,
-      candleAgeMinutes: latestCandle
-        ? Number(candleAgeMinutes(latestCandle).toFixed(2))
-        : null,
-      expiry,
-      rsiAllowed,
-      optionQuoteValid: Boolean(selectedOption),
-      marketOpen
-    },
+   validation: {
+  allTimeframesAligned: alignedBull || alignedBear,
+  freshCandle,
+  candleAgeMinutes: latestCandle
+    ? Number(candleAgeMinutes(latestCandle).toFixed(2))
+    : null,
+  expiry,
+  rsiAllowed,
+  optionQuoteValid: Boolean(selectedOption),
+  marketOpen,
+
+  momentum: {
+    bullish: momentum.bullish,
+    bearish: momentum.bearish,
+    breakout: momentum.breakout,
+    strength: momentum.strength,
+    reason: momentum.reason
+  },
+
+  entryMethod: entryPlan?.method || "NO_ENTRY",
+  priceInEntryZone,
+  breakoutEntry
+},
     warnings: [
       "Confluence is a rule-based technical score, not a win probability.",
       "OB, FVG and liquidity sweep are OHLC price-action estimates.",
