@@ -1185,12 +1185,16 @@ app.get("/api/prediction", async (req, res) => {
 
     // Completed trade: wait for a fresh signal
     else if (state && state.completed) {
-      if (signal === "WAIT") {
-        state.readyForNewSignal = true;
-      } else if (state.readyForNewSignal && signal !== "WAIT") {
-        state = createLockedTrade();
-      }
-    }
+  if (signal === "WAIT") {
+    state.readyForNewSignal = true;
+  }
+  else if (
+    signal !== "WAIT" &&
+    (state.readyForNewSignal || signal !== state.side)
+  ) {
+    state = createLockedTrade();
+  }
+}
 
     // Existing trade: never overwrite its entry or targets
     else if (state && !state.completed) {
