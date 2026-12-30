@@ -294,6 +294,133 @@ function getCandles(index) {
   });
 }
 
+function detectCandlePattern(candles) {
+  if (!Array.isArray(candles) || candles.length < 3) {
+    return {
+      name: "NOT DETECTED",
+      direction: "NEUTRAL",
+      status: "WAITING"
+    };
+  }
+
+  const a = candles[candles.length - 3];
+  const b = candles[candles.length - 2];
+  const c = candles[candles.length - 1];
+
+  const body = Math.abs(c.close - c.open);
+  const range = c.high - c.low;
+  const upper = c.high - Math.max(c.open, c.close);
+  const lower = Math.min(c.open, c.close) - c.low;
+
+  const bullish = c.close > c.open;
+  const bearish = c.close < c.open;
+
+  const previousBullish = b.close > b.open;
+  const previousBearish = b.close < b.open;
+
+  if (range <= 0) {
+    return {
+      name: "NOT DETECTED",
+      direction: "NEUTRAL",
+      status: "NO PATTERN"
+    };
+  }
+
+  let name = "NOT DETECTED";
+  let direction = "NEUTRAL";
+
+  // Bullish / Bearish Engulfing
+  if (
+    previousBearish && bullish &&
+    c.open <= b.close && c.close >= b.open
+  ) {
+    name = "BULLISH ENGULFING";
+    direction = "BULLISH";
+  }
+  else if (
+    previousBullish && bearish &&
+    c.open >= b.close && c.close <= b.open
+  ) {
+    name = "BEARISH ENGULFING";
+    direction = "BEARISH";
+  }
+
+  // Morning Star / Evening Star
+  else if (
+    a.close < a.open &&
+    Math.abs(b.close - b.open) < (b.high - b.low) * 0.3 &&
+    bullish && c.close > (a.open + a.close) / 2
+  ) {
+    name = "MORNING STAR";
+    direction = "BULLISH";
+  }
+  else if (
+    a.close > a.open &&
+    Math.abs(b.close - b.open) < (b.high - b.low) * 0.3 &&
+    bearish && c.close < (a.open + a.close) / 2
+  ) {
+    name = "EVENING STAR";
+    direction = "BEARISH";
+  }
+
+  // Hammer / Shooting Star
+  else if (
+    lower >= body * 2 &&
+    upper <= body &&
+    c.close > c.open
+  ) {
+    name = "HAMMER";
+    direction = "BULLISH";
+  }
+  else if (
+    upper >= body * 2 &&
+    lower <= body &&
+    bearish
+  ) {
+    name = "SHOOTING STAR";
+    direction = "BEARISH";
+  }
+
+  // Doji
+  else if (body <= range * 0.1) {
+    name = "DOJI";
+    direction = "NEUTRAL";
+  }
+
+  // Harami
+  else if (
+    previousBearish && bullish &&
+    c.open > b.close && c.close < b.open
+  ) {
+    name = "BULLISH HARAMI";
+    direction = "BULLISH";
+  }
+  else if (
+    previousBullish && bearish &&
+    c.open < b.close && c.close > b.open
+  ) {
+    name = "BEARISH HARAMI";
+    direction = "BEARISH";
+  }
+
+  // Pin Bar
+  else if (lower >= range * 0.6) {
+    name = "BULLISH PIN BAR";
+    direction = "BULLISH";
+  }
+  else if (upper >= range * 0.6) {
+    name = "BEARISH PIN BAR";
+    direction = "BEARISH";
+  }
+
+  return {
+    name,
+    direction,
+    status: name === "NOT DETECTED" ? "NO PATTERN" : "DETECTED"
+  };
+}
+
+
 function aggregateCandles(candles, minutes) {
   const result = [];
   const groups = new Map();
