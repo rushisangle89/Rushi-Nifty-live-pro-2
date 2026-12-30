@@ -330,38 +330,333 @@ RUSHI AI TRADING INTELLIGENCE PRO • ANALYTICS ONLY
 
 </div>
 
+
 <script>
 (() => {
 "use strict";
 
 const $ = id => document.getElementById(id);
-let timer = null;
-let busy = false;
 
-const API = "https://rushi-ai-market-engine-pro.onrender.com/api/ai/analyze";
+let aiTimer = null;
+let scannerTimer = null;
+let aiBusy = false;
+let scannerBusy = false;
+
+const API =
+"https://rushi-ai-market-engine-pro.onrender.com/api/ai/analyze";
+
+const SCANNER_API =
+"https://rushi-nifty-live-pro-2-7.onrender.com/api/scanner-10s";
 
 const fmt = v => {
-  if(v === null || v === undefined || v === "") return "--";
-  if(!Number.isFinite(Number(v))) return "--";
-  return Number(v).toLocaleString("en-IN",{maximumFractionDigits:2});
+  if (v === null || v === undefined || v === "") return "--";
+  const n = Number(v);
+  return Number.isFinite(n)
+    ? n.toLocaleString("en-IN", { maximumFractionDigits: 2 })
+    : "--";
 };
 
-const put = (id,v) => {
+const put = (id, value) => {
   const el = $(id);
-  if(el) el.textContent =
-    v === null || v === undefined || v === "" ? "--" : String(v);
+  if (el) {
+    el.textContent =
+      value === null || value === undefined || value === ""
+        ? "--"
+        : String(value);
+  }
 };
 
-async function load(){
- async function loadLiveScanner() {
+function setConnection(status, color) {
+  $("connection").textContent = status;
+  $("connection").style.color = color;
+}
+
+function normalizeTrend(value) {
+  if (!value) return "UNKNOWN";
+
+  const v = String(value).toUpperCase();
+
+  if (v.includes("BULL")) return "BULLISH";
+  if (v.includes("BEAR")) return "BEARISH";
+  if (v.includes("SIDE")) return "SIDEWAYS";
+
+  return "UNKNOWN";
+}
+
+function getTrends(d) {
+  return (
+    d.technical?.trends ||
+    d.analysis?.trends ||
+    d.market?.trends ||
+    d.trends ||
+    {}
+  );
+}
+
+function getIndicators(d) {
+  return (
+    d.technical?.indicators ||
+    d.analysis?.indicators ||
+    d.indicators ||
+    {}
+  );
+}
+
+function getStructure(d) {
+  return (
+    d.technical?.structure ||
+    d.analysis?.marketStructure ||
+    d.marketStructure ||
+    d.structure ||
+    {}
+  );
+}
+
+function getFactors(d) {
+  return (
+    d.market?.factors ||
+    d.factors ||
+    []
+  );
+}
+
+// ---------------- AI ANALYSIS ----------------
+
+async function load() {
+  if (aiBusy) return;
+  aiBusy = true;
+
+  setConnection("CONNECTING", "var(--yellow)");
+  put("message", "Connecting to AI server...");
+  $("message").classList.remove("error");
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 25000);
+
+  try {
+    const market = $("market").value;
+
+    const response = await fetch(
+      API + "?index=" + encodeURIComponent(market) +
+      "&_=" + Date.now(),
+      {
+        method: "GET",
+        cache: "no-store",
+        headers: { "Accept": "application/json" },
+        signal: controller.signal
+      }
+    );
+
+    const raw = await response.text();
+    let d;
+
+    try {
+      d = JSON.parse(raw);
+    } catch {
+      throw new Error("Invalid JSON received from AI server");
+    }
+
+    if (!response.ok) {
+      throw new Error("AI HTTP error: " + response.status);
+    }
+
+    if (d.status !== "success") {
+      throw new Error(d.message || "AI analysis unavailable");
+    }
+
+    // Supports Analysis Server response structure
+    const decision = d.decision || {};
+    const option = d.selectedOption || {};
+    const plan = d.entryPlan || d.optionPlan || {};
+    const validation = d.validation || {};
+
+    const trends = getTrends(d);
+    const indicators = getIndicators(d);
+    const structure = getStructure(d);
+    const factors = getFactors(d);
+
+    const bias =
+      decision.direction ||
+      d.market?.bias ||
+      d.bias ||
+      "WAIT";
+
+    const signal =
+      decision.signal ||
+      d.market?.signal ||
+      d.signal ||
+      "WAIT";
+
+    const score =
+      decision.score ??
+      d.market?.score ??
+      d.score;
+
+    const spot =
+      d.spot ??
+      d.market?.spot ??
+      d.analysis?.spot;
+
+    // Prediction
+    put("spot", fmt(spot));
+    put("indexName", String(d.index || market).toUpperCase());
+
+    put("prediction", bias);
+    put("score", "Model Score: " + fmt(score));
+    put("entrySignal", signal);
+
+    put(
+      "entryReason",
+      decision.reason ||
+      decision.summary ||
+      (Array.isArray(decision.reasons)
+        ? decision.reasons.join(" | ")
+        : "Waiting for valid setup")
+    );
+
+    put("bias", bias);
+
+    // Score calculation
+    const up = factors
+      .filter(x => Number(x.points) > 0)
+      .reduce((s, x) => s + Number(x.points), 0);
+
+    const down = factors
+      .filter(x => Number(x.points) < 0)
+      .reduce((s, x) => s + Math.abs(Number(x.points)), 0);
+
+    put("upScore", fmt(d.upScore ?? up));
+    put("downScore", fmt(d.downScore ?? down));
+
+    // Option details
+    put("optionSide", option.side || "--");
+    put("strike", fmt(option.strike));
+
+    put("ce", option.side === "CE" ? fmt(option.ltp) : "--");
+    put("pe", option.side === "PE" ? fmt(option.ltp) : "--");
+
+    // Entry plan
+    put("entry", fmt(plan.entry ?? plan.entryPrice));
+    put("sl", fmt(plan.stopLoss ?? plan.sl));
+    put("target1", fmt(plan.target1));
+    put("target2", fmt(plan.target2));
+
+    put(
+      "reason",
+      Array.isArray(decision.reasons)
+        ? decision.reasons.join(" | ")
+        : decision.summary ||
+          decision.reason ||
+          "No explanation supplied by API"
+    );
+
+    // Timeframe trends
+    const t1 = normalizeTrend(trends["1m"]);
+    const t5 = normalizeTrend(trends["5m"]);
+    const t15 = normalizeTrend(trends["15m"]);
+
+    put("t1", t1 === "UNKNOWN" ? "--" : t1);
+    put("t5", t5 === "UNKNOWN" ? "--" : t5);
+    put("t15", t15 === "UNKNOWN" ? "--" : t15);
+
+    // Real 5-minute directional confirmation
+    const direction = String(bias).toUpperCase();
+
+    const bullishSignal =
+      direction.includes("BULL") ||
+      direction.includes("CE");
+
+    const bearishSignal =
+      direction.includes("BEAR") ||
+      direction.includes("PE");
+
+    if (t5 === "UNKNOWN") {
+      put("confirm", "DATA UNAVAILABLE");
+    } else if (
+      (bullishSignal && t5 === "BULLISH") ||
+      (bearishSignal && t5 === "BEARISH")
+    ) {
+      put("confirm", "CONFIRMED");
+    } else if (t5 === "SIDEWAYS") {
+      put("confirm", "PENDING");
+    } else if (bullishSignal || bearishSignal) {
+      put("confirm", "NOT CONFIRMED");
+    } else {
+      put("confirm", "PENDING");
+    }
+
+    // Technical indicators
+    put("rsi", fmt(indicators.rsi));
+    put("atr", fmt(indicators.atr));
+    put("adx", fmt(indicators.adx));
+
+    put(
+      "structure",
+      Object.keys(structure).length
+        ? JSON.stringify(structure)
+        : "Structure data unavailable"
+    );
+
+    // Trailing data is not supplied by this frontend mapping.
+    put("trailMode", "API DATA UNAVAILABLE");
+    put("initialSL", "--");
+    put("activeSL", "--");
+    put("exitStatus", "ANALYTICS ONLY");
+
+    // Diagnostics
+    put("apiStatus", "SUCCESS");
+    put("candleCount", "Not supplied");
+    put("c5Count", "Not supplied");
+    put("c15Count", "Not supplied");
+
+    put(
+      "tenSec",
+      "CHECKING LIVE SCANNER"
+    );
+
+    put(
+      "modelType",
+      "RULE-BASED DATA ANALYSIS"
+    );
+
+    put("updated", new Date().toLocaleTimeString());
+
+    setConnection("CONNECTED", "var(--green)");
+    put("message", "AI analysis received successfully.");
+
+  } catch (err) {
+    setConnection("ERROR", "var(--red)");
+    put("apiStatus", "ERROR");
+
+    put(
+      "message",
+      err.name === "AbortError"
+        ? "AI server timeout."
+        : "AI connection error: " + err.message
+    );
+
+    $("message").classList.add("error");
+
+  } finally {
+    clearTimeout(timeout);
+    aiBusy = false;
+  }
+}
+
+// ---------------- 10 SECOND LIVE SCANNER ----------------
+
+async function loadLiveScanner() {
+  if (scannerBusy) return;
+  scannerBusy = true;
+
   try {
     const response = await fetch(
-      "https://rushi-nifty-live-pro-2-7.onrender.com/api/scanner-10s",
+      SCANNER_API + "?_=" + Date.now(),
       { cache: "no-store" }
     );
 
     if (!response.ok) {
-      throw new Error("Scanner API error: " + response.status);
+      throw new Error("Scanner HTTP " + response.status);
     }
 
     const result = await response.json();
@@ -372,191 +667,112 @@ async function load(){
 
     const data = result.data || {};
 
-    function updateScanner(key, priceId, changeId) {
+    function updateScanner(key, signalId, changeId) {
       const item = data[key];
 
-      if (!item) return;
+      if (!item) {
+        put(signalId, "WAIT");
+        put(changeId, "Waiting for ticks");
+        return false;
+      }
 
-      put(priceId, item.signal || "WAIT");
+      put(signalId, item.signal || "WAIT");
 
       put(
         changeId,
         item.change !== undefined
-          ? "Change: " + item.change + " | Ticks: " + item.ticks
+          ? "Change: " + item.change +
+            " | Ticks: " + (item.ticks ?? "--")
           : item.reason || "Waiting for ticks"
       );
+
+      return true;
     }
 
-    updateScanner("NSE_INDEX|Nifty 50", "scanNifty", "scanNiftyChange");
-    updateScanner("NSE_INDEX|Nifty Bank", "scanBank", "scanBankChange");
-    updateScanner("BSE_INDEX|SENSEX", "scanSensex", "scanSensexChange");
-
-    put("scannerStatus", "LIVE SCANNER CONNECTED • 10 SECOND MOVEMENT");
-
-  } catch (error) {
-    put("scannerStatus", "Scanner error: " + error.message);
-  }
-} 
-
-  if(busy) return;
-  busy = true;
-
-  $("connection").textContent = "CONNECTING";
-  $("connection").style.color = "var(--yellow)";
-  $("message").textContent = "Connecting to AI server...";
-  $("message").classList.remove("error");
-
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(),20000);
-
-  try {
-
-    const market = $("market").value;
-
-    const response = await fetch(
-      API + "?index=" + encodeURIComponent(market) + "&_=" + Date.now(),
-      {
-        method:"GET",
-        cache:"no-store",
-        headers:{"Accept":"application/json"},
-        signal:controller.signal
-      }
+    const a = updateScanner(
+      "NSE_INDEX|Nifty 50",
+      "scanNifty",
+      "scanNiftyChange"
     );
 
-    const raw = await response.text();
-    let d;
-
-    try {
-      d = JSON.parse(raw);
-    } catch(e) {
-      throw new Error("AI server returned invalid JSON.");
-    }
-
-    if(!response.ok) {
-      throw new Error("AI server HTTP error: " + response.status);
-    }
-
-    if(d.status !== "success") {
-      throw new Error(d.message || "AI analysis unavailable.");
-    }
-
-    const m = d.market || {};
-    const tech = d.technical || {};
-    const trends = tech.trends || {};
-    const ind = tech.indicators || {};
-    const structure = tech.structure || {};
-    const opt = d.selectedOption || {};
-    const plan = d.optionPlan || {};
-    const factors = Array.isArray(m.factors) ? m.factors : [];
-
-    const up = factors
-      .filter(x => Number(x.points) > 0)
-      .reduce((s,x) => s + Number(x.points),0);
-
-    const down = factors
-      .filter(x => Number(x.points) < 0)
-      .reduce((s,x) => s + Math.abs(Number(x.points)),0);
-
-    put("spot",fmt(d.spot));
-    put("indexName",String(d.index || market).toUpperCase());
-
-    put("prediction",m.bias || "WAIT");
-    put("score","Model Score: " + fmt(m.score));
-    put("entrySignal",m.signal || "WAIT");
-    put("entryReason",m.reason || "--");
-
-    put("confirm",
-      trends["5m"] && trends["15m"] &&
-      trends["5m"] !== "WAITING FOR DATA" &&
-      trends["15m"] !== "WAITING FOR DATA"
-      ? "TIMEFRAME DATA READY" : "PENDING"
+    const b = updateScanner(
+      "NSE_INDEX|Nifty Bank",
+      "scanBank",
+      "scanBankChange"
     );
 
-    put("upScore",fmt(up));
-    put("downScore",fmt(down));
-    put("bias",m.bias || "--");
+    const c = updateScanner(
+      "BSE_INDEX|SENSEX",
+      "scanSensex",
+      "scanSensexChange"
+    );
 
-    put("optionSide",opt.side || "--");
-    put("strike",fmt(opt.strike));
+    if (a || b || c) {
+      put("scannerStatus", "LIVE SCANNER API CONNECTED");
+      put("tenSec", "SCANNER API CONNECTED");
+    } else {
+      put("scannerStatus", "API connected; waiting for market ticks");
+      put("tenSec", "WAITING FOR TICKS");
+    }
 
-    put("entry",fmt(plan.entry));
-    put("sl",fmt(plan.stopLoss));
-    put("target1",fmt(plan.target1));
-    put("target2",fmt(plan.target2));
-
-    put("reason",m.reason || "No explanation available.");
-
-    put("ce",opt.side === "CE" ? fmt(opt.ltp) : "--");
-    put("pe",opt.side === "PE" ? fmt(opt.ltp) : "--");
-
-    put("t1",trends["1m"] || "--");
-    put("t5",trends["5m"] || "--");
-    put("t15",trends["15m"] || "--");
-
-    put("rsi",fmt(ind.rsi));
-    put("atr",fmt(ind.atr));
-    put("adx",fmt(ind.adx));
-    put("structure",JSON.stringify(structure));
-
-    put("trailMode","NOT AVAILABLE");
-    put("initialSL","--");
-    put("activeSL","--");
-    put("exitStatus","ANALYTICS ONLY");
-
-    put("apiStatus","SUCCESS");
-    put("candleCount","Not supplied");
-    put("c5Count","Not supplied");
-    put("c15Count","Not supplied");
-    put("tenSec","LIVE WEBSOCKET");
-    put("modelType","RULE-BASED DATA SCORE");
-    put("updated",new Date().toLocaleTimeString());
-
-    $("connection").textContent = "CONNECTED";
-    $("connection").style.color = "var(--green)";
-    $("message").textContent = "AI analysis received successfully.";
-
-  } catch(err) {
-
-    $("connection").textContent = "ERROR";
-    $("connection").style.color = "var(--red)";
-    put("apiStatus","ERROR");
-
-    $("message").textContent =
-      err.name === "AbortError"
-      ? "AI server timeout. Request took more than 20 seconds."
-      : "Connection error: " + err.message;
-
-    $("message").classList.add("error");
+  } catch (err) {
+    put("scannerStatus", "Scanner error: " + err.message);
+    put("tenSec", "FEED STATUS UNAVAILABLE");
 
   } finally {
-    clearTimeout(timeout);
-    busy = false;
+    scannerBusy = false;
   }
 }
 
-function startTimer(){
-  if(timer) clearInterval(timer);
+// ---------------- REFRESH CONTROLS ----------------
 
-  timer = setInterval(() => {
-    load();
-    loadLiveScanner();
-  }, Number($("interval").value));
-} 
+function startTimers() {
+  if (aiTimer) clearInterval(aiTimer);
+  if (scannerTimer) clearInterval(scannerTimer);
 
-$("refresh").addEventListener("click",load);
-$("market").addEventListener("change",load);
-$("interval").addEventListener("change",startTimer);
+  const interval = Number($("interval").value);
+
+  aiTimer = setInterval(load, interval);
+
+  // Scanner runs independently every 10 seconds.
+  scannerTimer = setInterval(loadLiveScanner, 10000);
+}
+
+// ---------------- TABS ----------------
 
 document.querySelectorAll(".tab").forEach(btn => {
-  btn.addEventListener("click",() => {
-    document.querySelectorAll(".tab").forEach(x =>
-      x.classList.toggle("active",x === btn)
-    );
-    document.querySelectorAll(".panel").forEach(x =>
-      x.classList.toggle("active",x.id === btn.dataset.tab)
-    );
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".tab").forEach(x => {
+      x.classList.toggle("active", x === btn);
+    });
+
+    document.querySelectorAll(".panel").forEach(x => {
+      x.classList.toggle(
+        "active",
+        x.id === btn.dataset.tab
+      );
+    });
   });
 });
+
+// ---------------- EVENTS ----------------
+
+$("refresh").addEventListener("click", () => {
+  load();
+  loadLiveScanner();
+});
+
+$("market").addEventListener("change", load);
+$("interval").addEventListener("change", startTimers);
+
+// ---------------- INITIAL LOAD ----------------
+
+load();
+loadLiveScanner();
+startTimers();
+
+})();
+</script>
 
 startTimer();
 load();
