@@ -1057,7 +1057,7 @@ app.get("/api/analysis", async (req, res) => {
     const t5 = trend(candles5);
     const t15 = trend(candles15);
 
-    const current = candles[candles.length - 1] || null;
+    const candlePattern = detectCandlePattern(candles);
 
     const indicators = {
       ema20: t1.ema20,
@@ -1101,6 +1101,8 @@ app.get("/api/analysis", async (req, res) => {
       },
 
       indicators,
+      
+      candlePattern,
 
       marketStructure: {
         trend: structure5.trend,
