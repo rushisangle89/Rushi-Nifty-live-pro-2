@@ -184,10 +184,11 @@ td:first-child,th:first-child{text-align:center}
      <th>PE VOL</th>
      <th>PE CHG OI</th>
      <th>PE OI</th>
+     <th>PCR</th>
     </tr>
    </thead>
    <tbody id="chainRows6">
-    <tr><td colspan="9">Loading...</td></tr>
+    <tr><td colspan="10">Loading...</td></tr>
    </tbody>
   </table>
  </div>
@@ -621,6 +622,7 @@ put("overviewPCR",pcr15===null?"--":pcr15.toFixed(2));
   nearby.forEach(row=>{
    const c=side(row,"call");
    const p=side(row,"put");
+   const rowPCR = c.oi ? p.oi/c.oi : null;
 
    ["oi","chg","vol","bid","ask"].forEach(k=>{
     ce[k]+=c[k];
@@ -663,6 +665,7 @@ put("overviewPCR",pcr15===null?"--":pcr15.toFixed(2));
     <td class="${cls(p.vol,maxPE.vol,'pe')}">${fmt(p.vol)}</td>
     <td class="${cls(p.chg,maxPE.chg,'pe')}">${fmt(p.chg)}</td>
     <td class="${cls(p.oi,maxPE.oi,'pe')}">${fmt(p.oi)}</td>
+    <td>${rowPCR===null?"--":rowPCR.toFixed(2)}</td>
    </tr>`;
   });
 
@@ -676,6 +679,7 @@ put("overviewPCR",pcr15===null?"--":pcr15.toFixed(2));
    <td>${fmt(pe.vol)}</td>
    <td>${fmt(pe.chg)}</td>
    <td>${fmt(pe.oi)}</td>
+   <td>${ce.oi ? (pe.oi/ce.oi).toFixed(2) : "--"}</td>
   </tr>`;
 
   $("chainRows6").innerHTML=html;
