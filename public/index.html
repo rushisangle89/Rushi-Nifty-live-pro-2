@@ -108,6 +108,38 @@ td:first-child,th:first-child{text-align:center}
  </div>
 </div>
 
+ <div class="card">
+ <h2>OPTION CHAIN - ATM 15 STRIKES</h2>
+
+ <div class="muted" id="chainInfo15">
+  Loading option chain...
+ </div>
+
+ <div class="tablewrap">
+  <table>
+   <thead>
+    <tr>
+     <th>CE OI</th>
+     <th>CE CHG OI</th>
+     <th>CE VOL</th>
+     <th>STRIKE</th>
+     <th>PE VOL</th>
+     <th>PE CHG OI</th>
+     <th>PE OI</th>
+    </tr>
+   </thead>
+
+   <tbody id="chainRows15">
+    <tr><td colspan="7">Loading...</td></tr>
+   </tbody>
+  </table>
+ </div>
+
+ <div class="section-note">
+  ATM -7 to ATM +7 | Total 15 strikes
+ </div>
+</div>
+
 
 <div class="card">
  <h2>TOTAL CE / PE</h2>
@@ -517,6 +549,36 @@ async function loadChain(){
    }
   });
 
+const nearby15 = rows.slice(
+ Math.max(0, ai-7),
+ Math.min(rows.length, ai+8)
+);
+
+let html15 = "";
+
+nearby15.forEach(row => {
+ const c = side(row,"call");
+ const p = side(row,"put");
+ const atm = n(row.strike) === n(rows[ai]?.strike);
+
+ html15 += `<tr>
+  <td>${fmt(c.oi)}</td>
+  <td>${fmt(c.chg)}</td>
+  <td>${fmt(c.vol)}</td>
+  <td class="${atm?'atm-cell':''}">${fmt(row.strike)}</td>
+  <td>${fmt(p.vol)}</td>
+  <td>${fmt(p.chg)}</td>
+  <td>${fmt(p.oi)}</td>
+ </tr>`;
+});
+
+$("chainRows15").innerHTML = html15;
+
+put("chainInfo15",
+ d.index+" | Expiry: "+d.expiry+
+ " | Spot: "+fmt(spot)+" | "+nearby15.length+" strikes"
+);
+  
   // ATM जवळचे 6 strikes
   let start=Math.max(0,Math.min(ai-3,rows.length-6));
   const nearby=rows.slice(start,start+6);
