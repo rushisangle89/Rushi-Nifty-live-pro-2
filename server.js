@@ -181,6 +181,7 @@ function greeks(option) {
 
 function normalizeSide(option) {
   const m = marketData(option);
+  const g = greeks(option);
 
   const oi = num(m.oi);
   const prevOI = nullable(m.prev_oi);
@@ -196,7 +197,8 @@ function normalizeSide(option) {
     askQty: num(m.ask_qty),
     bidPrice: nullable(m.bid_price),
     askPrice: nullable(m.ask_price),
-    delta: nullable(greeks(option).delta)
+    delta: nullable(g.delta),
+    iv: nullable(g.iv ?? g.implied_volatility ?? g.impliedVolatility)
   };
 }
 
