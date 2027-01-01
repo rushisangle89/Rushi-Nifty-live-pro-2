@@ -1082,7 +1082,10 @@ app.get("/api/analysis", async (req, res) => {
       quote.ltp,
       indicators.atr
     );
-
+    
+const current = candles.length
+  ? candles[candles.length - 1]
+  : null;
     res.json({
       status: "success",
       index: INDEXES[index].name,
