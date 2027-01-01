@@ -653,7 +653,8 @@ put("overviewPCR",pcr15===null?"--":pcr15.toFixed(2));
   nearby.forEach(row=>{
    const c=side(row,"call");
    const p=side(row,"put");
-   const atm=n(row.strike)===n(rows[ai]?.strike);
+   
+    const rowPCR = c.oi > 0 ? p.oi / c.oi : null;
 
    html+=`<tr>
     <td class="${cls(c.oi,maxCE.oi,'ce')}">${fmt(c.oi)}</td>
