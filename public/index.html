@@ -578,6 +578,38 @@ put("chainInfo15",
  d.index+" | Expiry: "+d.expiry+
  " | Spot: "+fmt(spot)+" | "+nearby15.length+" strikes"
 );
+
+// 15 STRIKES TOTAL
+let ce15={oi:0,chg:0,vol:0,bid:0,ask:0};
+let pe15={oi:0,chg:0,vol:0,bid:0,ask:0};
+
+nearby15.forEach(row=>{
+ const c=side(row,"call");
+ const p=side(row,"put");
+
+ ["oi","chg","vol","bid","ask"].forEach(k=>{
+  ce15[k]+=c[k];
+  pe15[k]+=p[k];
+ });
+
+});
+
+// 15 STRIKES TOTAL CARD
+put("ceoi",fmt(ce15.oi));
+put("peoi",fmt(pe15.oi));
+put("cechg",fmt(ce15.chg));
+put("pechg",fmt(pe15.chg));
+put("cevol",fmt(ce15.vol));
+put("pevol",fmt(pe15.vol));
+
+put("cebid",fmt(ce15.bid));
+put("ceask",fmt(ce15.ask));
+put("pebid",fmt(pe15.bid));
+put("peask",fmt(pe15.ask));
+
+const pcr15=ce15.oi?pe15.oi/ce15.oi:null;
+put("pcr",pcr15===null?"--":pcr15.toFixed(2));
+put("overviewPCR",pcr15===null?"--":pcr15.toFixed(2));
   
   // ATM जवळचे 6 strikes
   let start=Math.max(0,Math.min(ai-3,rows.length-6));
@@ -648,22 +680,21 @@ put("chainInfo15",
 
   $("chainRows6").innerHTML=html;
 
-  put("ceoi",fmt(ce.oi));
-  put("peoi",fmt(pe.oi));
-  put("cechg",fmt(ce.chg));
-  put("pechg",fmt(pe.chg));
-  put("cevol",fmt(ce.vol));
-  put("pevol",fmt(pe.vol));
+  // 6 STRIKES TOTAL CARD
+put("ceoi6",fmt(ce.oi));
+put("peoi6",fmt(pe.oi));
+put("cechg6",fmt(ce.chg));
+put("pechg6",fmt(pe.chg));
+put("cevol6",fmt(ce.vol));
+put("pevol6",fmt(pe.vol));
 
-  put("cebid",fmt(ce.bid));
-  put("ceask",fmt(ce.ask));
-  put("pebid",fmt(pe.bid));
-  put("peask",fmt(pe.ask));
+put("cebid6",fmt(ce.bid));
+put("ceask6",fmt(ce.ask));
+put("pebid6",fmt(pe.bid));
+put("peask6",fmt(pe.ask));
 
-  const pcr=ce.oi?pe.oi/ce.oi:null;
-
-  put("pcr",pcr===null?"--":pcr.toFixed(2));
-  put("overviewPCR",pcr===null?"--":pcr.toFixed(2));
+const pcr6=ce.oi?pe.oi/ce.oi:null;
+put("pcr6",pcr6===null?"--":pcr6.toFixed(2));
   put("maxpain",fmt(d.maxPain));
   put("overviewPain",fmt(d.maxPain));
 
