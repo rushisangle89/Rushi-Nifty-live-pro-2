@@ -722,11 +722,11 @@ put("pcr6",pcr6===null?"--":pcr6.toFixed(2));
   put("overviewPain",fmt(d.maxPain));
 
   put("activity",ce.vol>pe.vol?"CE HIGHER":
-   pe.vol>ce.vol?"PE HIGHER":"BALANCED");
+ pe.vol>ce.vol?"PE HIGHER":"BALANCED");
 
-  put("bias",pcr===null?"WAIT":
-   pcr>1?"PUT OI HIGHER":
-   pcr<1?"CALL OI HIGHER":"BALANCED");
+put("bias",pcr15===null?"WAIT":
+ pcr15>1?"PUT OI HIGHER":
+ pcr15<1?"CALL OI HIGHER":"BALANCED");
 
   put("chainInfo6",
    d.index+" | Expiry: "+d.expiry+
