@@ -655,6 +655,7 @@ put("overviewPCR",pcr15===null?"--":pcr15.toFixed(2));
    const p=side(row,"put");
    
     const rowPCR = c.oi > 0 ? p.oi / c.oi : null;
+   const atm = n(row.strike) === n(rows[ai]?.strike);
 
    html+=`<tr>
     <td class="${cls(c.oi,maxCE.oi,'ce')}">${fmt(c.oi)}</td>
