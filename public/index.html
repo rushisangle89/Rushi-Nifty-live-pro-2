@@ -135,11 +135,6 @@ td:first-child,th:first-child{text-align:center}
   </table>
  </div>
 
- <div class="section-note">
-  ATM -7 to ATM +7 | Total 15 strikes
- </div>
-</div>
-
 
 <div class="card">
  <h2>TOTAL CE / PE</h2>
@@ -557,10 +552,21 @@ const nearby15 = rows.slice(
 
 let html15 = "";
 
+let sum15CE = {oi:0, chg:0, vol:0};
+let sum15PE = {oi:0, chg:0, vol:0};
+
 nearby15.forEach(row => {
  const c = side(row,"call");
  const p = side(row,"put");
  const atm = n(row.strike) === n(rows[ai]?.strike);
+
+ sum15CE.oi += c.oi;
+ sum15CE.chg += c.chg;
+ sum15CE.vol += c.vol;
+
+ sum15PE.oi += p.oi;
+ sum15PE.chg += p.chg;
+ sum15PE.vol += p.vol;
 
  html15 += `<tr>
   <td>${fmt(c.oi)}</td>
@@ -572,6 +578,17 @@ nearby15.forEach(row => {
   <td>${fmt(p.oi)}</td>
  </tr>`;
 });
+
+// TOTAL ROW
+html15 += `<tr class="total">
+ <td>${fmt(sum15CE.oi)}</td>
+ <td>${fmt(sum15CE.chg)}</td>
+ <td>${fmt(sum15CE.vol)}</td>
+ <td>TOTAL</td>
+ <td>${fmt(sum15PE.vol)}</td>
+ <td>${fmt(sum15PE.chg)}</td>
+ <td>${fmt(sum15PE.oi)}</td>
+</tr>`;
 
 $("chainRows15").innerHTML = html15;
 
