@@ -381,11 +381,14 @@ function put(id,value){
 function side(row,name){
  const x=row?.[name]||{};
  const m=x.market_data||x.marketData||x;
+ const g=x.option_greeks||x.greeks||x;
 
  function pick(keys){
-  for(const obj of [m,x]){
+  for(const obj of [m,x,g]){
    for(const key of keys){
-    if(obj && obj[key]!==undefined && obj[key]!==null)return obj[key];
+    if(obj && obj[key]!==undefined && obj[key]!==null){
+     return obj[key];
+    }
    }
   }
  }
@@ -401,13 +404,10 @@ function side(row,name){
   vol:n(pick(["volume","vol"])),
   ltp:n(pick(["ltp","last_price","lastPrice"])),
   bid:n(pick(["bidQty","bid_qty","total_buy_qty","buy_qty"])),
-  ask:n(pick(["askQty","ask_qty","total_sell_qty","sell_qty"]))
-  iv: n(pick([
-  "iv",
-  "implied_volatility",
-  "impliedVolatility",
-  "implied_vol"
-])),
+  ask:n(pick(["askQty","ask_qty","total_sell_qty","sell_qty"])),
+  iv:n(pick(["iv","implied_volatility","impliedVolatility","implied_vol"]))
+ };
+}
 
 function field(obj,keys){
  for(const k of keys){
@@ -516,22 +516,28 @@ async function loadChain(){
   if(!r.ok)throw Error(d.message||"Option chain unavailable");
 
   lastChain=d;
-  const rows=(d.rows||[]).slice().sort((a,b)=>n(a.strike)-n(b.strike));
+
+  const rows=(d.rows||[]).slice()
+   .sort((a,b)=>n(a.strike)-n(b.strike));
+
   const spot=n(d.spot);
 
-  renderITM(rows,spot);
-
   let ai=0,min=Infinity;
+
   rows.forEach((x,i)=>{
    const diff=Math.abs(n(x.strike)-spot);
-   if(diff<min){min=diff;ai=i;}
+   if(diff<min){
+    min=diff;
+    ai=i;
+   }
   });
 
-  const nearby=rows.slice(Math.max(0,ai-7),Math.min(rows.length,ai+8));
+  // ATM जवळचे 6 strikes
+  let start=Math.max(0,Math.min(ai-3,rows.length-6));
+  const nearby=rows.slice(start,start+6);
 
-  let ce={oi:0,chg:0,vol:0,bid:0,ask:0};
-  let pe={oi:0,chg:0,vol:0,bid:0,ask:0};
-  let html="";
+  let ce={oi:0,chg:0,vol:0,bid:0,ask:0,iv:0};
+  let pe={oi:0,chg:0,vol:0,bid:0,ask:0,iv:0};
 
   nearby.forEach(row=>{
    const c=side(row,"call");
@@ -542,24 +548,58 @@ async function loadChain(){
     pe[k]+=p[k];
    });
 
+   ce.iv+=c.iv;
+   pe.iv+=p.iv;
+  });
+
+  const maxCE={
+   oi:Math.max(...nearby.map(x=>side(x,"call").oi)),
+   chg:Math.max(...nearby.map(x=>side(x,"call").chg)),
+   vol:Math.max(...nearby.map(x=>side(x,"call").vol))
+  };
+
+  const maxPE={
+   oi:Math.max(...nearby.map(x=>side(x,"put").oi)),
+   chg:Math.max(...nearby.map(x=>side(x,"put").chg)),
+   vol:Math.max(...nearby.map(x=>side(x,"put").vol))
+  };
+
+  const cls=(v,max,type)=>v===max&&max>0?
+   (type==="ce"?"max-ce":"max-pe"):"";
+
+  let html="";
+
+  nearby.forEach(row=>{
+   const c=side(row,"call");
+   const p=side(row,"put");
+   const atm=n(row.strike)===n(rows[ai]?.strike);
+
    html+=`<tr>
-    <td>${fmt(c.oi)}</td>
-    <td>${fmt(c.chg)}</td>
-    <td>${fmt(c.vol)}</td>
-    <td class="yellow">${fmt(row.strike)}</td>
-    <td>${fmt(p.vol)}</td>
-    <td>${fmt(p.chg)}</td>
-    <td>${fmt(p.oi)}</td>
+    <td class="${cls(c.oi,maxCE.oi,'ce')}">${fmt(c.oi)}</td>
+    <td class="${cls(c.chg,maxCE.chg,'ce')}">${fmt(c.chg)}</td>
+    <td class="${cls(c.vol,maxCE.vol,'ce')}">${fmt(c.vol)}</td>
+    <td>${fmt(c.iv)}</td>
+    <td class="${atm?'atm-cell':''}">${fmt(row.strike)}</td>
+    <td>${fmt(p.iv)}</td>
+    <td class="${cls(p.vol,maxPE.vol,'pe')}">${fmt(p.vol)}</td>
+    <td class="${cls(p.chg,maxPE.chg,'pe')}">${fmt(p.chg)}</td>
+    <td class="${cls(p.oi,maxPE.oi,'pe')}">${fmt(p.oi)}</td>
    </tr>`;
   });
 
   html+=`<tr class="total">
-   <td>${fmt(ce.oi)}</td><td>${fmt(ce.chg)}</td><td>${fmt(ce.vol)}</td>
+   <td>${fmt(ce.oi)}</td>
+   <td>${fmt(ce.chg)}</td>
+   <td>${fmt(ce.vol)}</td>
+   <td>${fmt(ce.iv/nearby.length)}</td>
    <td>TOTAL</td>
-   <td>${fmt(pe.vol)}</td><td>${fmt(pe.chg)}</td><td>${fmt(pe.oi)}</td>
+   <td>${fmt(pe.iv/nearby.length)}</td>
+   <td>${fmt(pe.vol)}</td>
+   <td>${fmt(pe.chg)}</td>
+   <td>${fmt(pe.oi)}</td>
   </tr>`;
 
-  $("chainRows").innerHTML=html;
+  $("chainRows6").innerHTML=html;
 
   put("ceoi",fmt(ce.oi));
   put("peoi",fmt(pe.oi));
@@ -567,31 +607,41 @@ async function loadChain(){
   put("pechg",fmt(pe.chg));
   put("cevol",fmt(ce.vol));
   put("pevol",fmt(pe.vol));
+
   put("cebid",fmt(ce.bid));
   put("ceask",fmt(ce.ask));
   put("pebid",fmt(pe.bid));
   put("peask",fmt(pe.ask));
 
   const pcr=ce.oi?pe.oi/ce.oi:null;
+
   put("pcr",pcr===null?"--":pcr.toFixed(2));
   put("overviewPCR",pcr===null?"--":pcr.toFixed(2));
   put("maxpain",fmt(d.maxPain));
   put("overviewPain",fmt(d.maxPain));
 
-  put("activity",ce.vol>pe.vol?"CE HIGHER":pe.vol>ce.vol?"PE HIGHER":"BALANCED");
-  put("bias",pcr===null?"WAIT":pcr>1?"PUT OI HIGHER":pcr<1?"CALL OI HIGHER":"BALANCED");
+  put("activity",ce.vol>pe.vol?"CE HIGHER":
+   pe.vol>ce.vol?"PE HIGHER":"BALANCED");
 
-  put("chainInfo",d.index+" | Expiry: "+d.expiry+" | Spot: "+fmt(spot)+" | "+nearby.length+" strikes");
+  put("bias",pcr===null?"WAIT":
+   pcr>1?"PUT OI HIGHER":
+   pcr<1?"CALL OI HIGHER":"BALANCED");
+
+  put("chainInfo6",
+   d.index+" | Expiry: "+d.expiry+
+   " | Spot: "+fmt(spot)+" | 6 strikes"
+  );
+
   put("connection","CONNECTED");
 
  }catch(e){
-  put("chainInfo","Option chain error: "+e.message);
+  put("chainInfo6","Option chain error: "+e.message);
   put("connection","ERROR");
  }finally{
   loadingChain=false;
  }
 }
-
+ 
 function showStructure(d){
  const s=d.marketStructure||{};
 
